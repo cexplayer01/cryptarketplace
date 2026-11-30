@@ -1,0 +1,17 @@
+Cryptarketplace network settings (prototype stage)
+--------------------------------------------------
+Network name : Cryptarketplace (prototype)
+Chain ID     : 76140
+RPC URL      : http://127.0.0.1:8545   (local node; changes at public opening)
+Currency     : ETH (chain gas, local)
+
+DUST token contract : 0x4d7747cfcd9549adf7045e98977ead8bd86d7a24
+Decimals            : 18
+
+Faucets (claim free DUST):
+  Main Faucet   0xd1b9a47cb939c1fb894f577c0888abd3677b9808   10 DUST / 1 hour
+  Daily Faucet  0xa25a8bf19b2b622d14174b6fd2c930bc9a437268   25 DUST / 24 hours
+  Rapid Faucet  0x9fd113de404a483680ad679080cfafaf3bf3d243    5 DUST / 10 minutes
+
+Public giveaway ledger: https://boundedagentharness.com/cryptarketplace-ledger
+Public source code:     https://github.com/cexplayer01/cryptarketplace
