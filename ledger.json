@@ -1,8 +1,9 @@
 {
   "project": "Cryptarketplace",
-  "version": 2,
-  "generatedAt": "2026-12-04T04:02:02.765Z",
-  "prevLedgerSha256": "817909a403422f13e62008b54cc66098bf3f9f1c507bc7772f02831abeb4eb79",
+  "version": 3,
+  "generatedAt": "2026-12-04T04:21:20.941Z",
+  "registryWarnings": [],
+  "prevLedgerSha256": "d8a830f8ce6d9af9f862e483d918c5d86dbe613b0e78c526066b755c0f2a785e",
   "prevHeadBlock": 19,
   "token": {
     "name": "Cryptarketplace",
@@ -52,7 +53,11 @@
       "cooldownSeconds": 3600,
       "balanceWei": "799979000000000000000000",
       "givenWei": "20000000000000000000",
-      "dripCount": 2
+      "dripCount": 2,
+      "source": {
+        "type": "local",
+        "location": "faucets.json"
+      }
     },
     {
       "name": "Daily Faucet",
@@ -61,7 +66,11 @@
       "cooldownSeconds": 86400,
       "balanceWei": "99950000000000000000000",
       "givenWei": "50000000000000000000",
-      "dripCount": 2
+      "dripCount": 2,
+      "source": {
+        "type": "local",
+        "location": "faucets.json"
+      }
     },
     {
       "name": "Rapid Faucet",
@@ -70,7 +79,11 @@
       "cooldownSeconds": 600,
       "balanceWei": "99995000000000000000000",
       "givenWei": "5000000000000000000",
-      "dripCount": 1
+      "dripCount": 1,
+      "source": {
+        "type": "local",
+        "location": "faucets.json"
+      }
     }
   ],
   "holders": {
