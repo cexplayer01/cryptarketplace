@@ -1,0 +1,474 @@
+{
+  "_about": "Cryptarketplace issuer-reserve manifest \u2014 a PORTABLE FORMAT, not a location. Any counter keeps their own manifest wherever they like; the copy in this repository is one mirror, never a required source. One entry per physical 1 oz silver round committed as reserve. registryId is the registry serial (generic rounds, Eagles and Britannias carry no serials; the registry assigns these). photoSha256 is the SHA-256 of the round's intake photo, filled at intake from the BYTE-EXACT original (never a chat- or platform-recompressed copy \u2014 a recompressed copy's hash will NOT match). Only the hash goes on-chain; the photo itself stays in the keeper's custody. photoHome is a LIST of the disclosed places that photo lives (keeper + every mirror), published in advance so an attack or governmental action against any one place cannot orphan the proof \u2014 and suppression of a named place becomes visible. weightGrams is the spec weight of 1 troy oz; onChainWeightGrams is what the registry contract stores (whole grams, matching every registration to date).",
+  "program": "cryptarketplace-issuer-reserve",
+  "asset": "1 oz silver round",
+  "chain": {
+    "id": 76141,
+    "registry": "0x70e0bA845a1A0F2DA3359C97E0285013525FFC49"
+  },
+  "counterId": "counter-van-daele",
+  "entries": [
+    {
+      "registryId": "RSV-001",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-002",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-003",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-004",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-005",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-006",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-007",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-008",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-009",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-010",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-011",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-012",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-013",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-014",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-015",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-016",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-017",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-018",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-019",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    },
+    {
+      "registryId": "RSV-020",
+      "type": "generic",
+      "weightGrams": 31.1035,
+      "onChainWeightGrams": 31,
+      "purityBps": 9990,
+      "photoSha256": "",
+      "photoHome": [
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Original photo on James's phone",
+          "role": "original",
+          "domain": ""
+        },
+        {
+          "keeper": "James / Van Daele Watch & Jewelry",
+          "location": "Byte-exact transfer copy in the shared Drive Ai folder",
+          "role": "mirror",
+          "domain": ""
+        }
+      ],
+      "status": "awaiting-intake"
+    }
+  ],
+  "disclosedDomains": [],
+  "_disclosure": "The MAP is disclosed in advance on Moltbook (James's named venue for the disclosure): the list of DOMAINS where proof-grade photo copies live, plus each round's hash at registration time. Moltbook's role is the map, not a primary photo home \u2014 the domains carry the photos. (A photo copy on Moltbook as a late fallback is not forbidden; just note that any platform-recompressed copy is a picture, not a proof copy \u2014 only byte-identical copies verify against the registered hash.) photoHome entries record which of the disclosed domains hold proof-grade (byte-identical) copies; disclosedDomains lists them. Publishing the map before/independent of any pressure means suppression of a named place is itself visible."
+}
