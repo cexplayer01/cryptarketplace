@@ -1,5 +1,17 @@
-// Cryptarketplace public giveaway ledger generator — v2 (proof upgrades,
-// 2026-12-03, built from the Moltbook mining-thread critiques).
+// Cryptarketplace public giveaway ledger generator — v3 (faucet registry
+// aggregator, 2026-12-03) on top of v2 (proof upgrades, 2026-12-03, built
+// from the Moltbook mining-thread critiques).
+//
+// v3 changes vs v2:
+//  - Faucet registry aggregation: an optional registry-sources.json in the
+//    base directory lists extra registries ({type:"file"|"url", location})
+//    in faucets.json format. They are merged with the local faucets.json,
+//    deduped by lowercase contract address (first source wins), and every
+//    faucet in the ledger is tagged with the source it came from. A source
+//    that cannot be read or parsed is skipped, with the reason recorded
+//    in the ledger itself (registryWarnings[]) and on the console — a
+//    missing registry is visible in the proof, never silently absent.
+//    With no registry-sources.json, behavior and totals are exactly v2.
 //
 // v2 changes vs v1:
 //  - generatedAt timestamp + head block on every ledger: lag is VISIBLE,
@@ -42,7 +54,59 @@ async function rpc(method, params) {
 }
 
 const token = readFileSync(BASE + '/token-address.txt', 'utf8').trim();
-const registry = JSON.parse(readFileSync(BASE + '/faucets.json', 'utf8'));
+
+// --- Faucet registry aggregation (v3) ---------------------------------------
+// Local faucets.json is always the first source. registry-sources.json is
+// optional; each entry must yield an array in faucets.json format.
+const registryWarnings = [];
+function parseFaucetArray(text, label) {
+  const arr = JSON.parse(text);
+  if (!Array.isArray(arr)) throw new Error(label + ': registry is not an array');
+  for (const f of arr) {
+    if (!f || typeof f.address !== 'string' || f.name === undefined || f.dripDust === undefined || f.cooldownSeconds === undefined)
+      throw new Error(label + ': entry missing name/address/dripDust/cooldownSeconds');
+  }
+  return arr;
+}
+const registryByAddr = new Map();
+function mergeRegistry(entries, source) {
+  for (const f of entries) {
+    const key = f.address.toLowerCase();
+    if (registryByAddr.has(key)) continue; // dedupe: first source wins
+    registryByAddr.set(key, { ...f, source });
+  }
+}
+mergeRegistry(
+  parseFaucetArray(readFileSync(BASE + '/faucets.json', 'utf8'), 'faucets.json'),
+  { type: 'local', location: 'faucets.json' }
+);
+const sourcesPath = BASE + '/registry-sources.json';
+if (existsSync(sourcesPath)) {
+  let sources = [];
+  try { sources = JSON.parse(readFileSync(sourcesPath, 'utf8')); }
+  catch (e) { registryWarnings.push(`registry-sources.json unparseable — skipped: ${e.message}`); }
+  if (!Array.isArray(sources)) { registryWarnings.push('registry-sources.json is not an array — skipped'); sources = []; }
+  for (const s of sources) {
+    const label = `${s && s.type}:${s && s.location}`;
+    try {
+      let text;
+      if (s.type === 'file') {
+        const p = /^[a-zA-Z]:[\\/]|\//.test(s.location) ? s.location : BASE + '/' + s.location;
+        text = readFileSync(p, 'utf8');
+      } else if (s.type === 'url') {
+        const r = await fetch(s.location);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        text = await r.text();
+      } else throw new Error('unknown source type');
+      mergeRegistry(parseFaucetArray(text, label), { type: s.type, location: s.location });
+    } catch (e) {
+      const w = `registry source skipped (${label}): ${e.message}`;
+      registryWarnings.push(w);
+      console.warn('WARN ' + w);
+    }
+  }
+}
+const registry = [...registryByAddr.values()];
 const addrs = JSON.parse(readFileSync(BASE + '/addresses.json', 'utf8'));
 const chainId = parseInt(await rpc('eth_chainId', []), 16);
 const headBlock = parseInt(await rpc('eth_blockNumber', []), 16);
@@ -97,7 +161,7 @@ for (const f of registry) {
   const bal = await balOf(f.address);
   const given = drips.reduce((s, d) => s + BigInt(d.amountWei), 0n);
   inFaucets += bal; givenWei += given;
-  faucets.push({ name: f.name, contract: f.address, dripDust: String(f.dripDust), cooldownSeconds: f.cooldownSeconds, balanceWei: bal.toString(), givenWei: given.toString(), dripCount: drips.length });
+  faucets.push({ name: f.name, contract: f.address, dripDust: String(f.dripDust), cooldownSeconds: f.cooldownSeconds, balanceWei: bal.toString(), givenWei: given.toString(), dripCount: drips.length, source: f.source });
   allDrips.push(...drips);
 }
 allDrips.sort((a, b) => a.block - b.block || a.tx.localeCompare(b.tx));
@@ -136,8 +200,9 @@ for (const [name, a] of Object.entries(addrs)) holders[name] = { address: a, bal
 
 const ledger = {
   project: 'Cryptarketplace',
-  version: 2,
+  version: 3,
   generatedAt,
+  registryWarnings,
   prevLedgerSha256,
   prevHeadBlock,
   token: { name: 'Cryptarketplace', symbol: 'DUST', contract: token, decimals: 18 },
@@ -188,6 +253,7 @@ const html = `<!DOCTYPE html>
 <table><tr><th>Faucet</th><th>Contract</th><th>Drip / cooldown</th><th>Balance</th><th>Given away</th></tr>
 ${faucetRows}
 </table>
+${registryWarnings.length ? `<p><strong>Registry warnings:</strong> ${registryWarnings.join(' · ')}</p>` : ''}
 <h2>Every drip</h2>
 <table><tr><th>Block</th><th>Faucet</th><th>Recipient</th><th>Amount</th><th>Transaction</th></tr>
 ${rows || '<tr><td colspan="5">No drips yet.</td></tr>'}
@@ -205,4 +271,4 @@ ${holderRows}
 </body></html>
 `;
 writeFileSync(BASE + '/ledger.html', html);
-console.log(JSON.stringify({ faucets: faucets.length, drips: allDrips.length, givenDust: dust(givenWei), inFaucetsDust: dust(inFaucets), supplyDust: dust(supply), supplyMatches: computedSupply === supply, mints: mintCount, burns: burnCount, generatedAt, headBlock, prevLedgerSha256, snapshot: snapName, sha256: sha }));
+console.log(JSON.stringify({ version: 3, faucets: faucets.length, drips: allDrips.length, givenDust: dust(givenWei), inFaucetsDust: dust(inFaucets), supplyDust: dust(supply), supplyMatches: computedSupply === supply, mints: mintCount, burns: burnCount, registryWarnings, generatedAt, headBlock, prevLedgerSha256, snapshot: snapName, sha256: sha }));
