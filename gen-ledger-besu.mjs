@@ -38,8 +38,19 @@
 //   registry-sources.json  (optional, same semantics as gen-ledger v3)
 //   addresses.json      name -> address (known wallets)
 //   governed.json       {governedToken, registry}
+//   reserve-manifest.json  (OPTIONAL — the issuer-reserve manifest. A
+//      portable format, not a location: any counter keeps their own
+//      manifest wherever they like. When a manifest is present locally,
+//      the ledger gains a Reserve section (reserve ounces registered
+//      on-chain vs the access token's supply, and the coverage per
+//      ounce), computed from the chain + that local file — anyone can
+//      reproduce it without this project. When NO manifest is present,
+//      the ledger is exactly what it was before: no reserve key, no
+//      reserve section, no warnings.)
 // Env: RPC_URL (default the VM's Besu tunnel http://127.0.0.1:18545),
-//      LEDGER_BASE (default ./besu-ledger-base next to this script's cwd).
+//      LEDGER_BASE (default ./besu-ledger-base next to this script's cwd),
+//      RESERVE_MANIFEST (path override; default LEDGER_BASE/reserve-manifest.json),
+//      RESERVE_SERIAL_PREFIX (default "RSV-").
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -294,6 +305,27 @@ const depositSection = {
   })(),
 };
 
+// --- Reserve coverage (only when a reserve manifest is supplied locally) -----
+// Computed from the chain (the deposit registry's own record above) plus a
+// LOCALLY supplied manifest file. No manifest -> reserve stays null and the
+// ledger below is byte-for-byte the pre-reserve behavior.
+const reserveManifestPath = process.env.RESERVE_MANIFEST || (BASE + '/reserve-manifest.json');
+const RESERVE_PREFIX = process.env.RESERVE_SERIAL_PREFIX || 'RSV-';
+let reserve = null;
+if (existsSync(reserveManifestPath)) {
+  const rm = JSON.parse(readFileSync(reserveManifestPath, 'utf8'));
+  const declaredEntries = Array.isArray(rm.entries) ? rm.entries.length : 0;
+  const registeredOz = deposits.filter(d => d.serial.startsWith(RESERVE_PREFIX)).length;
+  reserve = {
+    serialPrefix: RESERVE_PREFIX,
+    manifestEntries: declaredEntries,
+    reserveOuncesRegistered: registeredOz,
+    accessSupplyWei: supply.toString(),
+    accessSupplyDust: dust(supply),
+    coveragePerOunceDust: registeredOz > 0 ? dust(supply / BigInt(registeredOz)) : null,
+  };
+}
+
 const holders = {};
 for (const [name, a] of Object.entries(addrs)) holders[name] = { address: a, balanceWei: (await balOf(token, a)).toString() };
 
@@ -314,6 +346,7 @@ const ledger = {
   drips: allDrips.map(d => ({ ...d, amountDust: dust(d.amountWei) })),
   governed,
   deposits: depositSection,
+  ...(reserve ? { reserve } : {}),
 };
 const json = JSON.stringify(ledger, null, 2) + '\n';
 const sha = sha256(json);
@@ -330,6 +363,15 @@ const rows = ledger.drips.map(d => `<tr><td>${d.block}</td><td>${d.faucet}</td><
 const holderRows = Object.entries(holders).map(([n, h]) => `<tr><td>${n}</td><td class="mono">${h.address}</td><td>${dust(h.balanceWei)} DUST</td></tr>`).join('\n');
 const execRows = executions.map(e => `<tr><td>${e.proposalId}</td><td>${e.depositId === null ? '— (plain governed mint)' : 'deposit ' + e.depositId}</td><td class="mono">${e.to}</td><td>${e.amountDust} DUST</td><td class="mono">${e.tx.slice(0, 18)}…</td></tr>`).join('\n');
 const depRows = deposits.map(d => `<tr><td>${d.id}</td><td>${d.serial}</td><td>${d.itemType}</td><td>${d.weightGrams} g · ${d.purityBps} bps</td><td>${d.counterId}</td><td>${d.consumed ? 'consumed (mint issued)' : 'open'}</td></tr>`).join('\n');
+const reserveHtml = reserve ? `<h2>Reserve — issuer backing you can count</h2>
+<p>The issuer's own physical reserve, registered on the same deposit registry as any counter's stock and counted here from the chain itself. The reserve manifest behind this section is a portable file any holder can supply locally — this section is computed from the chain plus that file, and anyone can reproduce it.</p>
+<table><tr><th>Quantity</th><th>Amount</th><th>Source</th></tr>
+<tr><td>Reserve rounds declared in the manifest</td><td>${reserve.manifestEntries}</td><td>The locally supplied reserve manifest</td></tr>
+<tr><td>Reserve ounces registered on-chain (${reserve.serialPrefix} series)</td><td>${reserve.reserveOuncesRegistered} oz</td><td>Deposit registry record above</td></tr>
+<tr><td>Access token (DUST) total supply</td><td>${reserve.accessSupplyDust} DUST</td><td><code>totalSupply()</code></td></tr>
+<tr><td>Coverage — supply per reserve ounce</td><td>${reserve.coveragePerOunceDust === null ? '— (no reserve deposits registered yet)' : reserve.coveragePerOunceDust + ' DUST per oz'}</td><td>Supply ÷ registered reserve ounces</td></tr>
+</table>
+` : '';
 const html = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cryptarketplace — Besu Chain Ledger (76141)</title>
@@ -367,7 +409,7 @@ ${execRows || '<tr><td colspan="5">No governed mints yet.</td></tr>'}
 <table><tr><th>Id</th><th>Serial</th><th>Item</th><th>Weight · purity</th><th>Counter</th><th>Status</th></tr>
 ${depRows || '<tr><td colspan="6">No deposits yet.</td></tr>'}
 </table>
-<h2>Known wallets</h2>
+${reserveHtml}<h2>Known wallets</h2>
 <table><tr><th>Role</th><th>Address</th><th>Balance</th></tr>
 ${holderRows}
 </table>
@@ -379,4 +421,4 @@ ${holderRows}
 </body></html>
 `;
 writeFileSync(BASE + '/ledger-besu.html', html);
-console.log(JSON.stringify({ series: 'besu-76141', version: 3, faucets: faucets.length, drips: allDrips.length, givenDust: dust(givenWei), supplyDust: dust(supply), supplyMatches: plain.block.supplyMatches, governedSupplyDust: dust(gov.block.reportedSupplyWei), governedMatches: gov.block.supplyMatches, executions: executions.length, executionsSumMatches: governed.executionsSumMatches, deposits: depCount, consumed: consumedCount, linkageMatches: depositSection.linkageMatches, registryWarnings, generatedAt, headBlock, prevLedgerSha256, snapshot: snapName, sha256: sha }));
+console.log(JSON.stringify({ series: 'besu-76141', version: 3, faucets: faucets.length, drips: allDrips.length, givenDust: dust(givenWei), supplyDust: dust(supply), supplyMatches: plain.block.supplyMatches, governedSupplyDust: dust(gov.block.reportedSupplyWei), governedMatches: gov.block.supplyMatches, executions: executions.length, executionsSumMatches: governed.executionsSumMatches, deposits: depCount, consumed: consumedCount, linkageMatches: depositSection.linkageMatches, reserve: reserve ? { manifestEntries: reserve.manifestEntries, ouncesRegistered: reserve.reserveOuncesRegistered, coveragePerOunceDust: reserve.coveragePerOunceDust } : null, registryWarnings, generatedAt, headBlock, prevLedgerSha256, snapshot: snapName, sha256: sha }));
