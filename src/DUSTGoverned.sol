@@ -100,6 +100,7 @@ contract DUSTGoverned is ERC20, ERC20Burnable {
     function setRegistry(address registry_) external onlySigner {
         require(address(registry) == address(0), "DUSTGoverned: registry already set");
         require(registry_ != address(0), "DUSTGoverned: zero registry");
+        require(registry_.code.length > 0, "DUSTGoverned: registry has no code");
         registry = IDepositRegistry(registry_);
         emit RegistrySet(registry_);
     }
