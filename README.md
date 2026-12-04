@@ -43,10 +43,15 @@ bash demo.sh                                        # the full loop, proven
 
 Notes a rebuild actually needs:
 
+- **`forge install` needs a git repository.** A fresh `git clone` already
+  is one. If you copied the sources without the `.git` directory, run
+  `git init` first — forge's submodule install fails (exit 128) outside
+  a repo, and the clone route hides this from you.
 - **The port is arbitrary** — 8545 is a convention. If a chain is already
   running there, pick another port and point `--rpc-url` at it; everything
   else is unchanged. (Chain id 76140 is the prototype's id; a rebuild may
-  use any id, consistently.)
+  use any id, consistently.) `demo.sh` reads its endpoint from `$RPC`
+  (default `http://127.0.0.1:8545`): `RPC=http://127.0.0.1:8559 bash demo.sh`.
 - **Fund the faucet, then claim.** Deploying the faucet does not fund it.
   Mint to the faucet address (the token owner can mint), then anyone can
   take a drip:
