@@ -1,0 +1,35 @@
+{
+  "alloc" : {
+    "70997970C51812dc3A010C7d01b50e0d17dc79C8" : {
+      "balance" : "0xD3C21BCECCEDA1000000",
+      "comment" : "THROWAWAY TEST ACCOUNT - Foundry/Anvil public dev account #1 - claim-test account - NOT a custody key"
+    },
+    "f39Fd6e51aad88F6F4ce6aB8827279cffFb92266" : {
+      "balance" : "0xD3C21BCECCEDA1000000",
+      "comment" : "THROWAWAY TEST ACCOUNT - Foundry/Anvil public dev account #0 - operator - NOT a custody key"
+    }
+  },
+  "config" : {
+    "berlinBlock" : 0,
+    "byzantiumBlock" : 0,
+    "chainId" : 76141,
+    "constantinopleBlock" : 0,
+    "eip150Block" : 0,
+    "eip155Block" : 0,
+    "eip158Block" : 0,
+    "homesteadBlock" : 0,
+    "istanbulBlock" : 0,
+    "londonBlock" : 0,
+    "muirGlacierBlock" : 0,
+    "petersburgBlock" : 0,
+    "qbft" : {
+      "blockperiodseconds" : 2,
+      "epochlength" : 30000,
+      "requesttimeoutseconds" : 10
+    },
+    "zeroBaseFee" : true
+  },
+  "difficulty" : "0x1",
+  "gasLimit" : "0x1fffffffffffff",
+  "extraData" : "0xf83aa00000000000000000000000000000000000000000000000000000000000000000d5945f7430705fc9c559f4bf938cfdf511f1a4dda510c080c0"
+}
