@@ -64,6 +64,14 @@ function checkArithmetic(L, label) {
   check(fBal === BigInt(L.totals.inFaucetsWei), `${label}: faucet balances sum to inFaucets`);
   check(r.mints.length === r.mintCount && r.burns.length === r.burnCount,
     `${label}: mint/burn counts match rows`);
+  // v3 additions: registry aggregation is recorded, not silent — every
+  // faucet carries its source, and skipped sources are named in
+  // registryWarnings. A v3 ledger missing either is not a v3 ledger.
+  if (L.version === 3) {
+    check(Array.isArray(L.registryWarnings), `${label}: v3 registryWarnings is an array`);
+    check(L.faucets.every(f => f.source && f.source.type && f.source.location),
+      `${label}: v3 every faucet tagged with its registry source`);
+  }
   const mSum = r.mints.reduce((s, m) => s + BigInt(m.amountWei), 0n);
   const bSum = r.burns.reduce((s, b) => s + BigInt(b.amountWei), 0n);
   check(mSum === BigInt(r.mintedWei) && bSum === BigInt(r.burnedWei),
@@ -83,7 +91,7 @@ while (L) {
   // arithmetic predates the reconciliation format and cannot be checked
   // in this form. Accept it as the terminus, named as legacy — a v2
   // ledger in that position would fail checkArithmetic instead.
-  if (L.version !== 2 || !L.reconciliation) {
+  if (!((L.version === 2 || L.version === 3) && L.reconciliation)) {
     check(L.prevLedgerSha256 == null, `${label}: legacy pre-v2 ledger accepted as chain root (arithmetic predates v2, not checkable)`);
     depth++;
     L = null;
