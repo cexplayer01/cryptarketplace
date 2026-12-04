@@ -23,6 +23,7 @@ contract DustFaucet is Ownable {
     constructor(address token_, uint256 dripAmount_, uint256 cooldown_, address initialOwner)
         Ownable(initialOwner)
     {
+        require(token_ != address(0), "DustFaucet: zero token");
         token = IERC20(token_);
         dripAmount = dripAmount_;
         cooldown = cooldown_;
