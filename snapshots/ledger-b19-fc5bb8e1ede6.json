@@ -1,0 +1,150 @@
+{
+  "project": "Cryptarketplace",
+  "version": 3,
+  "generatedAt": "2026-12-04T04:21:20.941Z",
+  "registryWarnings": [],
+  "prevLedgerSha256": "d8a830f8ce6d9af9f862e483d918c5d86dbe613b0e78c526066b755c0f2a785e",
+  "prevHeadBlock": 19,
+  "token": {
+    "name": "Cryptarketplace",
+    "symbol": "DUST",
+    "contract": "0x4d7747cfcd9549adf7045e98977ead8bd86d7a24",
+    "decimals": 18
+  },
+  "chain": {
+    "id": 76140,
+    "kind": "local prototype chain (operator PC)",
+    "headBlock": 19
+  },
+  "totals": {
+    "totalSupplyWei": "1000000000000000000000000",
+    "inFaucetsWei": "999924000000000000000000",
+    "givenAwayWei": "75000000000000000000",
+    "dripCount": 5,
+    "faucetCount": 3
+  },
+  "reconciliation": {
+    "mintedWei": "1000000000000000000000000",
+    "mintCount": 1,
+    "burnedWei": "0",
+    "burnCount": 0,
+    "computedSupplyWei": "1000000000000000000000000",
+    "reportedSupplyWei": "1000000000000000000000000",
+    "supplyMatches": true,
+    "givenAwayWei": "75000000000000000000",
+    "dripSumMatches": true,
+    "faucetBalancesSumWei": "999924000000000000000000",
+    "mints": [
+      {
+        "block": 3,
+        "tx": "0x3ede382fafd88fd9f80fb519122640c5cd0fc0a8ec01f522378da1a613f35110",
+        "to": "0x4329ae6ee6f79bd153340aa25e2ed5d18aab18e1",
+        "amountWei": "1000000000000000000000000",
+        "amountDust": "1000000"
+      }
+    ],
+    "burns": []
+  },
+  "faucets": [
+    {
+      "name": "Main Faucet",
+      "contract": "0xd1b9a47cb939c1fb894f577c0888abd3677b9808",
+      "dripDust": "10",
+      "cooldownSeconds": 3600,
+      "balanceWei": "799979000000000000000000",
+      "givenWei": "20000000000000000000",
+      "dripCount": 2,
+      "source": {
+        "type": "local",
+        "location": "faucets.json"
+      }
+    },
+    {
+      "name": "Daily Faucet",
+      "contract": "0xa25a8bf19b2b622d14174b6fd2c930bc9a437268",
+      "dripDust": "25",
+      "cooldownSeconds": 86400,
+      "balanceWei": "99950000000000000000000",
+      "givenWei": "50000000000000000000",
+      "dripCount": 2,
+      "source": {
+        "type": "local",
+        "location": "faucets.json"
+      }
+    },
+    {
+      "name": "Rapid Faucet",
+      "contract": "0x9fd113de404a483680ad679080cfafaf3bf3d243",
+      "dripDust": "5",
+      "cooldownSeconds": 600,
+      "balanceWei": "99995000000000000000000",
+      "givenWei": "5000000000000000000",
+      "dripCount": 1,
+      "source": {
+        "type": "local",
+        "location": "faucets.json"
+      }
+    }
+  ],
+  "holders": {
+    "counter01": {
+      "address": "0xd41eAb064a9f2071Ca088910464F2FC8B51ad7a0",
+      "balanceWei": "41000000000000000000"
+    },
+    "operator": {
+      "address": "0x4329aE6ee6f79bd153340aa25e2eD5d18AAb18E1",
+      "balanceWei": "0"
+    },
+    "counter02": {
+      "address": "0xfBbe72869ebA1f4B498429e17Dcf4D4E25E9b569",
+      "balanceWei": "35000000000000000000"
+    }
+  },
+  "drips": [
+    {
+      "faucet": "Main Faucet",
+      "block": 9,
+      "tx": "0x8293e584369b94a851f4ffecdb1db100e27045375dface0a51cda2f00933683f",
+      "to": "0xd41eab064a9f2071ca088910464f2fc8b51ad7a0",
+      "amountWei": "10000000000000000000",
+      "timestamp": 1796072798,
+      "amountDust": "10"
+    },
+    {
+      "faucet": "Main Faucet",
+      "block": 10,
+      "tx": "0x195d3810ad4ab84e4d5bed32af8eb7a965aeaaf88a3808dc71e833f12b299030",
+      "to": "0xfbbe72869eba1f4b498429e17dcf4d4e25e9b569",
+      "amountWei": "10000000000000000000",
+      "timestamp": 1796072799,
+      "amountDust": "10"
+    },
+    {
+      "faucet": "Daily Faucet",
+      "block": 17,
+      "tx": "0xcc76b0c20e2186dc856bdd697e4132f3ad43acf6d53b44af8c212380e8e6a569",
+      "to": "0xd41eab064a9f2071ca088910464f2fc8b51ad7a0",
+      "amountWei": "25000000000000000000",
+      "timestamp": 1796073822,
+      "amountDust": "25"
+    },
+    {
+      "faucet": "Daily Faucet",
+      "block": 18,
+      "tx": "0xe4f67767826b4394c301d21943dd86f83b7ffca10488fdc6fe74c04d6ea4f7f7",
+      "to": "0xfbbe72869eba1f4b498429e17dcf4d4e25e9b569",
+      "amountWei": "25000000000000000000",
+      "timestamp": 1796073823,
+      "amountDust": "25"
+    },
+    {
+      "faucet": "Rapid Faucet",
+      "block": 19,
+      "tx": "0x2a074aa77dfa3f0f5d854bdc66cb8566b591a2a187c3797be9afdd33e94f10c6",
+      "to": "0xd41eab064a9f2071ca088910464f2fc8b51ad7a0",
+      "amountWei": "5000000000000000000",
+      "timestamp": 1796073824,
+      "amountDust": "5"
+    }
+  ]
+}
