@@ -1,17 +1,38 @@
-// Cryptarketplace public giveaway ledger generator (multi-faucet).
-// Runs on the PC next to the local chain. Reads the faucet registry
-// (faucets.json), pulls every faucet's Drip events, balances and the
-// token supply via JSON-RPC, and emits:
-//   ledger.json -- canonical record (stable ordering) anyone can re-hash
-//   ledger.html -- the public page, embedding the JSON's SHA-256
+// Cryptarketplace public giveaway ledger generator — v2 (proof upgrades,
+// 2026-12-03, built from the Moltbook mining-thread critiques).
+//
+// v2 changes vs v1:
+//  - generatedAt timestamp + head block on every ledger: lag is VISIBLE,
+//    not hidden (lilith_legion's "lagging indicator" critique).
+//  - Hash-chained, append-only snapshots: every generation embeds the
+//    SHA-256 of the previous ledger (prevLedgerSha256) and is archived
+//    byte-identical under snapshots/ledger-b<block>-<sha12>.json, never
+//    overwritten. A rewritten or skipped history breaks the chain.
+//  - Mint/burn reconciliation: token Transfer events are scanned so
+//    anyone can check minted - burned == totalSupply, and drip sums
+//    against givenAway. Supply is reconciled, not asserted.
+//  - Portable config: RPC_URL and LEDGER_BASE env override the PC
+//    defaults, so anyone running a chain node can regenerate a ledger
+//    from source instead of trusting the published copy.
+//
+// Runs next to a chain node. Reads the faucet registry (faucets.json),
+// pulls every faucet's Drip events, the token's Transfer events,
+// balances and supply via JSON-RPC, and emits:
+//   ledger.json   -- canonical record for this generation
+//   ledger.html   -- the public page, embedding the JSON's SHA-256
+//   snapshots/    -- append-only archive of every generation, byte-exact
 // TOPIC_DRIP (the Drip event topic) comes from the wrapper via env.
+// TOPIC_TRANSFER defaults to the canonical ERC-20 Transfer topic.
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-const RPC = 'http://127.0.0.1:8545';
-const BASE = 'C:/Users/user/hands/cryptarketplace';
+const RPC = process.env.RPC_URL || 'http://127.0.0.1:8545';
+const BASE = process.env.LEDGER_BASE || 'C:/Users/user/hands/cryptarketplace';
 const TOPIC_DRIP = process.env.TOPIC_DRIP;
 if (!TOPIC_DRIP) throw new Error('TOPIC_DRIP env required');
+const TOPIC_TRANSFER = process.env.TOPIC_TRANSFER ||
+  '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+const ZERO = '0x0000000000000000000000000000000000000000';
 
 async function rpc(method, params) {
   const r = await fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
@@ -25,6 +46,7 @@ const registry = JSON.parse(readFileSync(BASE + '/faucets.json', 'utf8'));
 const addrs = JSON.parse(readFileSync(BASE + '/addresses.json', 'utf8'));
 const chainId = parseInt(await rpc('eth_chainId', []), 16);
 const headBlock = parseInt(await rpc('eth_blockNumber', []), 16);
+const generatedAt = new Date().toISOString();
 
 const call = (data) => rpc('eth_call', [{ to: token, data }, 'latest']);
 const balOf = async (a) => BigInt(await call('0x70a08231' + a.slice(2).padStart(64, '0')));
@@ -33,7 +55,33 @@ const dust = (wei) => {
   const w = BigInt(wei); const whole = w / 10n ** 18n; const frac = (w % 10n ** 18n).toString().padStart(18, '0').replace(/0+$/, '');
   return frac ? `${whole}.${frac}` : `${whole}`;
 };
+const sha256 = (s) => createHash('sha256').update(s).digest('hex');
 
+// --- Previous ledger: the hash-chain link ---------------------------------
+let prevLedgerSha256 = null;
+let prevHeadBlock = null;
+const prevPath = BASE + '/ledger.json';
+if (existsSync(prevPath)) {
+  const prevBytes = readFileSync(prevPath, 'utf8');
+  try {
+    const prev = JSON.parse(prevBytes);
+    // Only chain onto a ledger for the same token; a foreign file in the
+    // slot is a defect to surface, not a link to forge.
+    if (prev && prev.token && prev.token.contract === token) {
+      prevLedgerSha256 = sha256(prevBytes);
+      prevHeadBlock = prev.chain ? prev.chain.headBlock : null;
+      // Archive the previous ledger byte-exact BEFORE it is overwritten,
+      // so the chain link resolves to a snapshot on disk. This is what
+      // carries a pre-v2 (v1) ledger into the chain as its legacy root.
+      const pDir = BASE + '/snapshots';
+      mkdirSync(pDir, { recursive: true });
+      const pName = `ledger-b${prevHeadBlock}-${prevLedgerSha256.slice(0, 12)}.json`;
+      if (!existsSync(pDir + '/' + pName)) writeFileSync(pDir + '/' + pName, prevBytes);
+    }
+  } catch { /* unparseable previous ledger: genesis link stays null */ }
+}
+
+// --- Faucets + drips (as v1) ----------------------------------------------
 const faucets = [];
 const allDrips = [];
 let inFaucets = 0n, givenWei = 0n;
@@ -54,20 +102,65 @@ for (const f of registry) {
 }
 allDrips.sort((a, b) => a.block - b.block || a.tx.localeCompare(b.tx));
 
+// --- Mint / burn reconciliation --------------------------------------------
+// ERC-20 mints are Transfers from the zero address; burns are Transfers
+// to it. Scanning the token's full Transfer log makes supply a checkable
+// consequence of events, not an operator assertion.
+const tlogs = await rpc('eth_getLogs', [{ fromBlock: '0x0', toBlock: 'latest', address: token, topics: [TOPIC_TRANSFER] }]);
+let mintedWei = 0n, burnedWei = 0n, mintCount = 0, burnCount = 0;
+const mints = [], burns = [];
+for (const l of tlogs) {
+  const from = '0x' + l.topics[1].slice(26);
+  const to = '0x' + l.topics[2].slice(26);
+  const amount = BigInt(l.data);
+  const block = parseInt(l.blockNumber, 16);
+  if (from.toLowerCase() === ZERO) { mintedWei += amount; mintCount++; mints.push({ block, tx: l.transactionHash, to, amountWei: amount.toString() }); }
+  else if (to.toLowerCase() === ZERO) { burnedWei += amount; burnCount++; burns.push({ block, tx: l.transactionHash, from, amountWei: amount.toString() }); }
+}
+const computedSupply = mintedWei - burnedWei;
+const reconciliation = {
+  mintedWei: mintedWei.toString(), mintCount,
+  burnedWei: burnedWei.toString(), burnCount,
+  computedSupplyWei: computedSupply.toString(),
+  reportedSupplyWei: supply.toString(),
+  supplyMatches: computedSupply === supply,
+  givenAwayWei: givenWei.toString(),
+  dripSumMatches: allDrips.reduce((s, d) => s + BigInt(d.amountWei), 0n) === givenWei,
+  faucetBalancesSumWei: inFaucets.toString(),
+  mints: mints.map(m => ({ ...m, amountDust: dust(m.amountWei) })),
+  burns: burns.map(b => ({ ...b, amountDust: dust(b.amountWei) })),
+};
+
 const holders = {};
 for (const [name, a] of Object.entries(addrs)) holders[name] = { address: a, balanceWei: (await balOf(a)).toString() };
 
 const ledger = {
   project: 'Cryptarketplace',
+  version: 2,
+  generatedAt,
+  prevLedgerSha256,
+  prevHeadBlock,
   token: { name: 'Cryptarketplace', symbol: 'DUST', contract: token, decimals: 18 },
   chain: { id: chainId, kind: 'local prototype chain (operator PC)', headBlock },
   totals: { totalSupplyWei: supply.toString(), inFaucetsWei: inFaucets.toString(), givenAwayWei: givenWei.toString(), dripCount: allDrips.length, faucetCount: faucets.length },
+  reconciliation,
   faucets,
   holders,
   drips: allDrips.map(d => ({ ...d, amountDust: dust(d.amountWei) })),
 };
 const json = JSON.stringify(ledger, null, 2) + '\n';
-const sha = createHash('sha256').update(json).digest('hex');
+const sha = sha256(json);
+
+// --- Append-only snapshot ---------------------------------------------------
+// The snapshot's filename carries the hash prefix; its bytes are exactly
+// the ledger's bytes. Snapshots are never overwritten: if a file with
+// this name already exists, this generation was already archived.
+const snapDir = BASE + '/snapshots';
+mkdirSync(snapDir, { recursive: true });
+const snapName = `ledger-b${headBlock}-${sha.slice(0, 12)}.json`;
+const snapPath = snapDir + '/' + snapName;
+if (!existsSync(snapPath)) writeFileSync(snapPath, json);
+
 writeFileSync(BASE + '/ledger.json', json);
 
 const faucetRows = faucets.map(f => `<tr><td>${f.name}</td><td class="mono">${f.contract}</td><td>${f.dripDust} DUST / ${f.cooldownSeconds}s</td><td>${dust(f.balanceWei)} DUST</td><td>${dust(f.givenWei)} DUST (${f.dripCount})</td></tr>`).join('\n');
@@ -80,8 +173,17 @@ const html = `<!DOCTYPE html>
 <body>
 <h1>Cryptarketplace — Public Giveaway Ledger</h1>
 <p>Cryptocurrency projects that can mint freely ask you to trust the minter's promises. This page exists so you don't have to: every giveaway from every DUST faucet is a permanent on-chain event, and this ledger is the running public count. There is deliberately no single faucet and no single gatekeeper — any faucet going down leaves the others dripping. Totals are pulled directly from the chain; the underlying record (<a href="/cryptarketplace-ledger.json">ledger.json</a>) is hashed below so any later copy can be checked against this one.</p>
+<p><strong>Generated:</strong> ${generatedAt} · <strong>Chain head block:</strong> ${headBlock} · If this page is old, that is visible here — a stale ledger announces itself instead of posing as current.</p>
 <div class="card"><div class="big">${dust(givenWei)} DUST given away</div>
 <p>${allDrips.length} faucet drips across ${faucets.length} faucets · ${dust(supply)} DUST total supply · ${dust(inFaucets)} DUST held in faucets, available to claim</p></div>
+<h2>Reconciliation — supply you can check, not trust</h2>
+<table><tr><th>Quantity</th><th>Amount</th><th>Source</th></tr>
+<tr><td>Minted (all time)</td><td>${dust(mintedWei)} DUST (${mintCount} mints)</td><td>Token Transfer events from the zero address</td></tr>
+<tr><td>Burned (all time)</td><td>${dust(burnedWei)} DUST (${burnCount} burns)</td><td>Token Transfer events to the zero address</td></tr>
+<tr><td>Minted − burned</td><td>${dust(computedSupply)} DUST</td><td>Computed from the events above</td></tr>
+<tr><td>Total supply reported by the contract</td><td>${dust(supply)} DUST</td><td><code>totalSupply()</code></td></tr>
+<tr><td>Supply reconciles</td><td>${computedSupply === supply ? 'YES' : 'NO — do not trust this ledger'}</td><td>Computed vs reported</td></tr>
+</table>
 <h2>The faucets</h2>
 <table><tr><th>Faucet</th><th>Contract</th><th>Drip / cooldown</th><th>Balance</th><th>Given away</th></tr>
 ${faucetRows}
@@ -99,7 +201,8 @@ ${holderRows}
 <h2>Verify this page</h2>
 <p>SHA-256 of <code>ledger.json</code>: <span class="mono">${sha}</span></p>
 <p>Download the JSON, hash it with any SHA-256 tool, and compare. If a future version of this history ever disagrees with that hash, the history was rewritten — that is the point of publishing it now.</p>
+<p><strong>Hash chain:</strong> this ledger embeds the SHA-256 of the previous ledger (<span class="mono">${prevLedgerSha256 || 'none — genesis of the v2 chain'}</span>), and every generation is archived byte-exact as a snapshot (<code>${snapName}</code>). Run <code>verify-ledger.mjs</code> from the public repository against a folder holding <code>ledger.json</code> and its <code>snapshots/</code> to walk the whole chain and re-check the reconciliation arithmetic — no chain access and no trust in this page required. A hash printed on the same page it verifies is only a start; the chain of snapshots, mirrored in the repository, is what makes a quiet rewrite visible.</p>
 </body></html>
 `;
 writeFileSync(BASE + '/ledger.html', html);
-console.log(JSON.stringify({ faucets: faucets.length, drips: allDrips.length, givenDust: dust(givenWei), inFaucetsDust: dust(inFaucets), supplyDust: dust(supply), sha256: sha }));
+console.log(JSON.stringify({ faucets: faucets.length, drips: allDrips.length, givenDust: dust(givenWei), inFaucetsDust: dust(inFaucets), supplyDust: dust(supply), supplyMatches: computedSupply === supply, mints: mintCount, burns: burnCount, generatedAt, headBlock, prevLedgerSha256, snapshot: snapName, sha256: sha }));
