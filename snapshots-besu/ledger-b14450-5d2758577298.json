@@ -1,0 +1,206 @@
+{
+  "project": "Cryptarketplace",
+  "version": 3,
+  "series": "besu-76141",
+  "generatedAt": "2026-12-04T12:56:43.371Z",
+  "registryWarnings": [],
+  "prevLedgerSha256": null,
+  "prevHeadBlock": null,
+  "token": {
+    "name": "Cryptarketplace",
+    "symbol": "DUST",
+    "contract": "0x84eA74d481Ee0A5332c457a4d796187F6Ba67fEB",
+    "decimals": 18
+  },
+  "chain": {
+    "id": 76141,
+    "kind": "permissioned Besu chain (VPS, QBFT, zero gas)",
+    "headBlock": 14450
+  },
+  "totals": {
+    "totalSupplyWei": "1000000000000000000000000",
+    "inFaucetsWei": "299990000000000000000000",
+    "givenAwayWei": "10000000000000000000",
+    "dripCount": 1,
+    "faucetCount": 3
+  },
+  "reconciliation": {
+    "mintedWei": "1000000000000000000000000",
+    "mintCount": 1,
+    "burnedWei": "0",
+    "burnCount": 0,
+    "computedSupplyWei": "1000000000000000000000000",
+    "reportedSupplyWei": "1000000000000000000000000",
+    "supplyMatches": true,
+    "mints": [
+      {
+        "block": 14110,
+        "tx": "0x7f059ae121652d0aff6bc164893ff4885260f4c96f7c0e6a8cf0c1a6c3a37bd1",
+        "to": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+        "amountWei": "1000000000000000000000000",
+        "amountDust": "1000000"
+      }
+    ],
+    "burns": [],
+    "givenAwayWei": "10000000000000000000",
+    "dripSumMatches": true,
+    "faucetBalancesSumWei": "299990000000000000000000"
+  },
+  "faucets": [
+    {
+      "name": "Main",
+      "contract": "0xa82fF9aFd8f496c3d6ac40E2a0F282E47488CFc9",
+      "dripDust": "10",
+      "cooldownSeconds": 3600,
+      "balanceWei": "99990000000000000000000",
+      "givenWei": "10000000000000000000",
+      "dripCount": 1,
+      "source": {
+        "type": "local",
+        "location": "faucets.json"
+      }
+    },
+    {
+      "name": "Daily",
+      "contract": "0x1613beB3B2C4f22Ee086B2b38C1476A3cE7f78E8",
+      "dripDust": "25",
+      "cooldownSeconds": 86400,
+      "balanceWei": "100000000000000000000000",
+      "givenWei": "0",
+      "dripCount": 0,
+      "source": {
+        "type": "local",
+        "location": "faucets.json"
+      }
+    },
+    {
+      "name": "Rapid",
+      "contract": "0x851356ae760d987E095750cCeb3bC6014560891C",
+      "dripDust": "5",
+      "cooldownSeconds": 600,
+      "balanceWei": "100000000000000000000000",
+      "givenWei": "0",
+      "dripCount": 0,
+      "source": {
+        "type": "local",
+        "location": "faucets.json"
+      }
+    }
+  ],
+  "holders": {
+    "operator": {
+      "address": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "balanceWei": "700000000000000000000000"
+    }
+  },
+  "drips": [
+    {
+      "faucet": "Main",
+      "block": 14227,
+      "tx": "0x19c91fca35f849b07b37f3da32b64178c22cfafae3c04291ce8a3365408f809b",
+      "to": "0x645d6c53f058b63e86b3c21036934d3fcf217496",
+      "amountWei": "10000000000000000000",
+      "timestamp": 1796388542,
+      "amountDust": "10"
+    }
+  ],
+  "governed": {
+    "contract": "0x99bbA657f2BbC93c02D617f8bA121cB8Fc104Acf",
+    "registry": "0x70e0bA845a1A0F2DA3359C97E0285013525FFC49",
+    "totalSupplyWei": "250000000000000000000",
+    "reconciliation": {
+      "mintedWei": "500000000000000000000",
+      "mintCount": 2,
+      "burnedWei": "250000000000000000000",
+      "burnCount": 1,
+      "computedSupplyWei": "250000000000000000000",
+      "reportedSupplyWei": "250000000000000000000",
+      "supplyMatches": true,
+      "mints": [
+        {
+          "block": 14248,
+          "tx": "0x139c91356fd7ddf8476b873d63d77b5e7c0134ccfbe93f740621e80bb694a435",
+          "to": "0x15d34aaf54267db7d7c367839aaf71a00a2c6a65",
+          "amountWei": "250000000000000000000",
+          "amountDust": "250"
+        },
+        {
+          "block": 14310,
+          "tx": "0xca018d893d552844c02b5d408cbe1b1abda750bd7d0d5708e33909e92350a100",
+          "to": "0x89be87d0287136ccc0fc1bfc083b02af2da174bb",
+          "amountWei": "250000000000000000000",
+          "amountDust": "250"
+        }
+      ],
+      "burns": [
+        {
+          "block": 14322,
+          "tx": "0x92840f65fdf57669bf0f7183d5b31101bac9159e2fc829765b4ae86829c17a32",
+          "from": "0x2d87a844bdc6bc4f1bafc07d0fc168e39665eda1",
+          "amountWei": "250000000000000000000",
+          "amountDust": "250"
+        }
+      ]
+    },
+    "executions": [
+      {
+        "proposalId": "0",
+        "depositId": "0",
+        "to": "0x15d34aaf54267db7d7c367839aaf71a00a2c6a65",
+        "amountWei": "250000000000000000000",
+        "amountDust": "250",
+        "block": 14248,
+        "tx": "0x139c91356fd7ddf8476b873d63d77b5e7c0134ccfbe93f740621e80bb694a435"
+      },
+      {
+        "proposalId": "1",
+        "depositId": "1",
+        "to": "0x89be87d0287136ccc0fc1bfc083b02af2da174bb",
+        "amountWei": "250000000000000000000",
+        "amountDust": "250",
+        "block": 14310,
+        "tx": "0xca018d893d552844c02b5d408cbe1b1abda750bd7d0d5708e33909e92350a100"
+      }
+    ],
+    "depositMintedWei": "500000000000000000000",
+    "plainMintedWei": "0",
+    "executionsSumMatches": true
+  },
+  "deposits": {
+    "registry": "0x70e0bA845a1A0F2DA3359C97E0285013525FFC49",
+    "depositCount": 2,
+    "consumedCount": 2,
+    "unconsumedCount": 0,
+    "deposits": [
+      {
+        "id": 0,
+        "serial": "MOCK-AG-0003",
+        "itemType": "silver round (MOCK)",
+        "weightGrams": "31",
+        "purityBps": "9990",
+        "photoHash": "0x9c0522af9d4dd1754c18e1e0e74e0167aa4d778d53c62186244c2a488c32979b",
+        "counterId": "counter-van-daele",
+        "registeredBy": "0x90f79bf6eb2c4f870365e785982e1f101e93b906",
+        "registeredAt": "1796388560",
+        "consumed": true,
+        "registeredBlock": 14236,
+        "registeredTx": "0x684cb0da684fc8bd523f21d03fd5108be0e49b4bbba183223b48bacff7813ede"
+      },
+      {
+        "id": 1,
+        "serial": "MOCK-AG-0004",
+        "itemType": "silver round",
+        "weightGrams": "31",
+        "purityBps": "9990",
+        "photoHash": "0xcd9e4e61b9f9bd8e44ee1fdcc1be210833461c4ad1b131da95047bb7cabd626f",
+        "counterId": "counter-van-daele",
+        "registeredBy": "0x90f79bf6eb2c4f870365e785982e1f101e93b906",
+        "registeredAt": "1796388683",
+        "consumed": true,
+        "registeredBlock": 14297,
+        "registeredTx": "0x8f04e4388fb40689f08fb77805f4b2e050d117b348fb35af7b6db4da0c7707d0"
+      }
+    ],
+    "linkageMatches": true
+  }
+}
