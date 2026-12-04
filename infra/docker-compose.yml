@@ -1,0 +1,35 @@
+# Cryptarketplace Besu node — single-node QBFT permissioned chain (TEST CHAIN)
+# Chain id 76141. RPC is bound to 127.0.0.1 on the host ONLY — never exposed
+# publicly. Access for tooling is via SSH tunnel (see BESU.md).
+# All keys used on this chain are PUBLIC throwaway Foundry/Anvil dev accounts.
+# This is a test chain; no real value, no custody keys.
+services:
+  besu:
+    image: hyperledger/besu@sha256:7d09df61d7d00e32084af11906125cfc5735a0c8925d503064c54141006a6152
+    # besu/v26.11.3 (linux-x86_64, openjdk-java-25) — `besu --version` on the box
+    container_name: cryptarketplace-besu
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8545:8545"
+    volumes:
+      - /data/cryptarketplace-besu/config:/config:ro
+      - /data/cryptarketplace-besu/data:/data
+    command:
+      - --data-path=/data
+      - --genesis-file=/config/genesis.json
+      - --node-private-key-file=/config/node-key.priv
+      - --rpc-http-enabled=true
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-port=8545
+      - --rpc-http-api=ETH,NET,QBFT,WEB3
+      - --rpc-http-cors-origins=https://boundedagentharness.com
+      - --host-allowlist=localhost,127.0.0.1
+      - --min-gas-price=0
+      - --p2p-port=30303
+    networks:
+      - besu-net
+
+networks:
+  besu-net:
+    name: cryptarketplace-besu-net
+    driver: bridge
