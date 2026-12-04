@@ -1,8 +1,17 @@
 #!/bin/bash
 # Dust-rail loop proof: deposit -> issue, transfer in situ, redeem -> burn.
+set -e
 export PATH="$HOME/.foundry/bin:$PATH"
-RPC=http://127.0.0.1:8545
+RPC=${RPC:-http://127.0.0.1:8545}
 TOKEN=0x5FbDB2315678afecb367f032d93F642f64180aa3
+# Fail loud, not fake: if the token is not deployed on the chain $RPC
+# points at, say so and stop. (Without this check, every cast call below
+# errors, the balances print empty, and the script still chirps
+# "LOOP CLOSED" — a success-shaped lie. Found the hard way, 2026-12-04.)
+if [ "$(cast code $TOKEN --rpc-url $RPC)" = "0x" ]; then
+  echo "ERROR: no token contract at $TOKEN on $RPC — start anvil and run the deploy steps in README.md first." >&2
+  exit 1
+fi
 # Anvil's public throwaway dev keys (prototype only -- NOT custody keys)
 OWNER_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
 A_KEY=0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d
