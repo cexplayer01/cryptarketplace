@@ -44,6 +44,12 @@ contract DepositRegistry is Ownable, IDepositRegistry {
     /// @notice Counter addresses authorized to register deposits.
     mapping(address => bool) public isCounter;
 
+    /// @notice Serials already registered, keyed by keccak256(serial).
+    /// Hardening (A-03): one physical item — one serial — can be
+    /// registered exactly once, so a duplicate registration cannot
+    /// back a second mint.
+    mapping(bytes32 => bool) public serialSeen;
+
     /// @notice The one contract allowed to consume deposits (the
     /// governed token). Set by the owner after both contracts deploy.
     address public consumer;
@@ -92,9 +98,13 @@ contract DepositRegistry is Ownable, IDepositRegistry {
         string calldata counterId
     ) external onlyCounter returns (uint256 id) {
         require(bytes(serial).length > 0, "DepositRegistry: serial required");
+        bytes32 serialHash = keccak256(bytes(serial));
+        require(!serialSeen[serialHash], "DepositRegistry: serial already registered");
         require(weightGrams > 0, "DepositRegistry: weight required");
+        require(purityBps > 0, "DepositRegistry: purity required");
         require(purityBps <= 10000, "DepositRegistry: purity over 100%");
         require(photoHash != bytes32(0), "DepositRegistry: photo hash required");
+        serialSeen[serialHash] = true;
         id = _deposits.length;
         Deposit storage d = _deposits.push();
         d.serial = serial;
