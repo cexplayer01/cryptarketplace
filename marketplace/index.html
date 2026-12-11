@@ -3,36 +3,182 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cryptarketplace — Counter</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:18545 https://boundedagentharness.com">
+<title>Cryptarketplace — Counter &amp; Marketplace</title>
 <style>
   * { box-sizing: border-box; }
   body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem; max-width: 560px; margin-inline: auto; line-height: 1.45; color: #141414; background: #fafafa; }
   h1 { font-size: 1.35rem; margin: .2rem 0; }
+  /* Butter steal 1: ONE giant inflated wordmark — the only display type. */
+  .wordmark { font-size: clamp(3.5rem, 17vw, 5.25rem); font-weight: 900; letter-spacing: -.04em; line-height: .92; margin: .4rem 0 .9rem; text-transform: uppercase; overflow-wrap: break-word;
+    text-shadow: 0 1px 0 #fff, 3px 3px 0 #f6d84d, 0 6px 14px rgba(20,20,20,.18);
+    text-decoration: underline; text-decoration-color: #f6d84d; text-decoration-thickness: .14em; text-underline-offset: .1em; }
+  /* Butter steal 3: looping trust strip (pure CSS marquee). */
+  .marquee { background: #1e1e1e; color: #fafafa; overflow: hidden; white-space: nowrap; margin: 0 -1rem 1rem; padding: .55rem 0; font-size: .8rem; font-weight: 700; letter-spacing: .08em; }
+  .marquee-track { display: inline-flex; width: max-content; animation: marquee 26s linear infinite; }
+  .marquee-track span { padding-right: .5rem; }
+  @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }
+  /* Butter steal 2: live proof block, before any explanation. */
+  .proof { background: #fff; border: 2px solid #141414; border-radius: 12px; padding: .9rem 1rem; margin-bottom: 1rem; }
+  .proof .plabel { font-size: .75rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; margin-bottom: .5rem; }
+  .proof .prow { font-size: .85rem; margin: .3rem 0; }
+  .proof .status { margin-bottom: .5rem; }
+  .proof .status:last-child { margin-bottom: 0; }
+  .proof a { color: #141414; font-weight: 700; }
   h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
+  h3 { font-size: .95rem; margin: 1rem 0 .4rem; }
   .sub { color: #555; font-size: .85rem; margin-bottom: 1rem; }
   .card { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 1rem; margin-bottom: 1rem; }
   label { display: block; font-size: .8rem; font-weight: 600; margin: .6rem 0 .2rem; }
-  input, select { width: 100%; font-size: 1rem; padding: .65rem; border: 1px solid #bbb; border-radius: 8px; }
-  button { width: 100%; font-size: 1.05rem; font-weight: 700; padding: .8rem; margin-top: .8rem; border: 0; border-radius: 10px; background: #141414; color: #fff; }
+  input, select, textarea { width: 100%; font-size: 1rem; padding: .65rem; border: 1px solid #bbb; border-radius: 8px; }
+  button { width: 100%; font-size: 1.05rem; font-weight: 700; padding: .8rem; margin-top: .8rem; border: 0; border-radius: 10px; background: #141414; color: #fff; cursor: pointer; }
   button.secondary { background: #e8e8e8; color: #141414; }
   button:disabled { opacity: .45; }
   .status { font-size: .85rem; padding: .5rem .7rem; border-radius: 8px; background: #eef6ee; margin-bottom: 1rem; word-break: break-all; }
   .status.err { background: #fbeaea; }
-  .warn { font-size: .78rem; color: #8a5a00; background: #fff6dd; padding: .5rem .7rem; border-radius: 8px; }
+  .warn { font-size: .78rem; color: #8a5a00; background: #fff6dd; padding: .5rem .7rem; border-radius: 8px; margin-bottom: 1rem; }
   .listing { border: 1px solid #ddd; border-radius: 10px; padding: .7rem; margin-top: .6rem; }
   .listing .amt { font-size: 1.2rem; font-weight: 700; }
   .mono { font-family: ui-monospace, monospace; font-size: .72rem; word-break: break-all; }
   .log { font-size: .75rem; white-space: pre-wrap; word-break: break-all; background: #111; color: #c8f7c8; border-radius: 10px; padding: .7rem; max-height: 220px; overflow: auto; }
+  /* Uniform listing cards (Framer Marketplace steal: one card grid, finished
+     hierarchy, across every listing type). */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .lcard { border: 1px solid #ddd; border-radius: 10px; padding: .7rem; background: #fff; cursor: pointer; }
+  .lcard .t { font-weight: 700; font-size: .95rem; }
+  .lcard .p { font-size: 1.05rem; font-weight: 700; margin-top: .25rem; }
+  .lcard .m { font-size: .75rem; color: #555; }
+  /* LED-style auction readout (Shopify Live Globe steal, kept plain and
+     high-contrast: readable data first, styling second). */
+  .led { font-family: ui-monospace, monospace; background: #0a0f0a; color: #4dff6a; border-radius: 8px; padding: .5rem .7rem; margin-top: .45rem; font-size: 1.05rem; font-weight: 700; letter-spacing: .04em; }
+  .led .cd { color: #ffe14d; }
+  /* Persistent account index (Shopify Winter steal: a section index that
+     stays beside the content). */
+  .myindex { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
+  .myindex a { font-size: .8rem; font-weight: 700; background: #e8e8e8; color: #141414; border-radius: 999px; padding: .35rem .7rem; text-decoration: none; }
+  .hidden { display: none; }
+  footer { font-size: .75rem; color: #666; margin: 1.5rem 0 2rem; }
 </style>
 </head>
 <body>
-<h1>Cryptarketplace — Counter</h1>
-<div class="sub">Deposit an item, sell it in place, redeem it back. The token moves; the metal stays in the safe.</div>
-<div id="status" class="status">Connecting…</div>
-<div class="warn">Prototype counter build. Keys are held in memory only and never saved — use throwaway test keys on this chain. Closing the page forgets every key.</div>
+<h1 class="wordmark">Cryptarketplace</h1>
+<div class="marquee" aria-label="No central vault. Hash-proven downloads. Settlement is yours. Records verify offline. No password database.">
+  <div class="marquee-track"><span>NO CENTRAL VAULT · HASH-PROVEN DOWNLOADS · SETTLEMENT IS YOURS · RECORDS VERIFY OFFLINE · NO PASSWORD DATABASE ·&nbsp;</span><span aria-hidden="true">NO CENTRAL VAULT · HASH-PROVEN DOWNLOADS · SETTLEMENT IS YOURS · RECORDS VERIFY OFFLINE · NO PASSWORD DATABASE ·&nbsp;</span></div>
+</div>
+<section class="proof" id="proofBlock" aria-label="Live proof">
+  <div class="plabel">Live proof</div>
+  <div class="prow">Record log: <b id="proofRecords">—</b> records · head <span class="mono" id="proofHead">—</span></div>
+  <div class="prow">Anchor: <span id="proofAnchor">—</span></div>
+  <div class="prow">Live listings: <b id="proofListings">—</b></div>
+  <div class="prow"><a href="https://boundedagentharness.com/cryptarketplace-ledger-besu.html">Public proof ledger →</a></div>
+  <div id="status" class="status">Connecting…</div>
+  <div id="logStatus" class="status">Record log: loading…</div>
+</section>
+<div class="sub">Deposit an item, sell it in place, redeem it back — accounts, USD auctions and hash-verified downloads.</div>
+<div class="warn">Your password never leaves this browser. It derives your signing key in memory only — there is no account database anywhere to breach, seize or lose, and no one can reset or impersonate your account. Closing the page forgets every key.</div>
+
+<div class="card" id="accountCard">
+  <h2>Account</h2>
+  <div id="loggedOut">
+    <label>Username (3–24 chars: letters, digits, _ or -)</label>
+    <input id="aUser" autocomplete="username" placeholder="e.g. counter-van-daele">
+    <label>Password</label>
+    <input id="aPass" type="password" autocomplete="current-password" placeholder="only ever typed here">
+    <div class="warn"><b>This password IS your account. It cannot be reset or recovered — there is no password database and no help desk.</b> Minimum 12 characters; common and guessable passwords are refused. Write it down somewhere safe.</div>
+    <button id="btnCreateAccount">Create account</button>
+    <button id="btnLogin" class="secondary">Log in (re-derive key)</button>
+    <div class="sub" style="margin-top:.5rem">Creating an account signs one public record — {username, public key, time} — into the record log. The password itself is never stored or sent anywhere.</div>
+  </div>
+  <div id="loggedIn" class="hidden">
+    <div>Signed in as <b id="meName"></b></div>
+    <div class="mono" id="mePub"></div>
+    <button id="btnLogout" class="secondary">Log out (forget key)</button>
+    <!-- Persistent index (Shopify Winter steal) -->
+    <h3>My account</h3>
+    <div class="myindex">
+      <a href="#myListings">My listings</a><a href="#myBids">My bids</a><a href="#myWins">My wins</a><a href="#myDownloads">My downloads</a>
+    </div>
+    <div id="myListings"><h3>My listings</h3><div class="mine"></div></div>
+    <div id="myBids"><h3>My bids</h3><div class="mine"></div></div>
+    <div id="myWins"><h3>My wins</h3><div class="mine"></div></div>
+    <div id="myDownloads"><h3>My downloads</h3><div class="mine"></div></div>
+  </div>
+</div>
 
 <div class="card">
-  <h2>Keys (in memory only)</h2>
+  <h2>Create listing</h2>
+  <label>Type</label>
+  <select id="lType">
+    <option value="listing_fixed">Fixed price</option>
+    <option value="listing_auction">Auction (USD bids)</option>
+    <option value="listing_download">Download (digital file)</option>
+  </select>
+  <label>Title</label><input id="lTitle" placeholder="What are you selling?">
+  <label>Description</label><textarea id="lDesc" rows="2"></textarea>
+  <div id="lPriceWrap"><label id="lPriceLabel">Price (USD)</label><input id="lPrice" type="number" step="0.01" min="0" value="25.00"></div>
+  <div id="lDurationWrap" class="hidden"><label>Auction duration (hours)</label><input id="lDuration" type="number" min="0.01" step="0.01" value="24"></div>
+  <div id="lFileWrap" class="hidden">
+    <label>File (hashed in this browser; bytes go to the log service, the hash goes in the signed listing)</label>
+    <div class="sub">Hosted copies can be read by whoever runs the host — the hash is what protects your file; secrecy is not offered.</div>
+    <input id="lFile" type="file">
+    <div id="lFileHash" class="mono"></div>
+  </div>
+  <button id="btnCreateListing">Sign &amp; publish listing</button>
+</div>
+
+<!-- Marketplace home organized into named groups (Realevate steal) -->
+<div class="card">
+  <h2>Fixed price</h2>
+  <div id="grpFixed" class="grid"><div class="sub">None yet.</div></div>
+</div>
+<div class="card">
+  <h2>Auctions</h2>
+  <div id="grpAuction" class="grid"><div class="sub">None yet.</div></div>
+</div>
+<div class="card">
+  <h2>Downloads</h2>
+  <div id="grpDownload" class="grid"><div class="sub">None yet.</div></div>
+</div>
+
+<div class="card hidden" id="detailCard">
+  <h2>Listing detail</h2>
+  <div id="detail"></div>
+  <div id="bidBox" class="hidden">
+    <label>Your bid (USD — must beat the current high bid)</label>
+    <input id="bidAmt" type="number" step="0.01" min="0">
+    <button id="btnBid">Sign &amp; place bid</button>
+    <div class="sub">Anti-snipe: a bid inside the final 2 minutes extends the close by 2 minutes. No proxy bidding.</div>
+  </div>
+  <button id="btnBuy" class="hidden">Buy / start settlement</button>
+  <div id="settleBox" class="hidden">
+    <h3>Settlement — the platform processes no payment; you settle directly, and both sides sign the record</h3>
+    <div id="settleInfo" class="mono"></div>
+    <label>How we settled (or will settle)</label>
+    <select id="settleMethod">
+      <option value="cash">Cash in person</option>
+      <option value="zelle">Zelle</option>
+      <option value="cptk">CPTK / DUST on the counter chain</option>
+      <option value="silver-fork">Silver fork token</option>
+      <option value="other">Other</option>
+    </select>
+    <label>Note (optional)</label><input id="settleNote" placeholder="e.g. meet at the counter Saturday">
+    <button id="btnSettleChoice" class="secondary">Sign my settlement choice</button>
+    <button id="btnSettleConfirm" class="secondary">Sign my confirmation (settlement received / sent)</button>
+    <button id="btnGrant" class="hidden">Seller: sign download grant for the buyer</button>
+  </div>
+  <div id="dlBox" class="hidden">
+    <h3>Download</h3>
+    <div id="dlInfo" class="mono"></div>
+    <button id="btnDownload">Get my download (grant-checked, single-use link expires ≤1h)</button>
+    <label>…or check a file you already have against the registered hash</label>
+    <input id="dlCheckFile" type="file">
+    <div id="dlCheckResult" class="mono"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Counter — keys (in memory only)</h2>
   <label>Counter key — registers deposits</label>
   <input id="kCounter" type="password" autocomplete="off" placeholder="0x…">
   <label>Signer 1 key — mint approvals (1 of 2)</label>
@@ -61,7 +207,7 @@
 </div>
 
 <div class="card">
-  <h2>Listings</h2>
+  <h2>Chain listings (deposits)</h2>
   <div id="listings"><div class="sub">None loaded yet.</div></div>
   <button id="btnRefresh" class="secondary">Refresh listings</button>
 </div>
@@ -81,132 +227,22 @@
 
 <div class="card"><h2>Log</h2><div id="log" class="log"></div></div>
 
-<script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
-<script>
-const CFG = window.CM_CONFIG || {};
-const REG_ABI = [
-  "function registerDeposit(string serial, string itemType, uint256 weightGrams, uint256 purityBps, bytes32 photoHash, string counterId) returns (uint256)",
-  "function depositCount() view returns (uint256)",
-  "function getDeposit(uint256 id) view returns (string serial, string itemType, uint256 weightGrams, uint256 purityBps, bytes32 photoHash, string counterId, address registeredBy, uint256 registeredAt, bool consumed)",
-  "event DepositRegistered(uint256 indexed id, string serial, string counterId, address indexed registeredBy)"
-];
-const TOK_ABI = [
-  "function proposeDepositMint(address to, uint256 amount, uint256 depositId) returns (uint256)",
-  "function approveMint(uint256 id)",
-  "function executeMint(uint256 id)",
-  "function balanceOf(address) view returns (uint256)",
-  "function totalSupply() view returns (uint256)",
-  "function transfer(address to, uint256 amount) returns (bool)",
-  "function burn(uint256 amount)",
-  "event DepositMintProposed(uint256 indexed id, uint256 indexed depositId, address indexed to, uint256 amount)"
-];
-const $ = id => document.getElementById(id);
-const log = m => { $("log").textContent += m + "\n"; $("log").scrollTop = 1e9; };
-const setStatus = (m, err) => { const s = $("status"); s.textContent = m; s.className = "status" + (err ? " err" : ""); };
-let provider, registry, token, state = { depositId: null, proposalId: null, photoHash: null };
+<footer>
+  The record log is served by a mirror, not a trusted party: every record is
+  signed by its author's own key and chained to the one before it, so a mirror
+  cannot forge or quietly rewrite history — and any other mirror can serve the
+  same log. Head hash: <span class="mono" id="footHead">—</span>
+  <span id="footAnchor"></span>. Verify any copy offline with verify-log.mjs.
+  <br>Build: <span class="mono" id="footBuild">build hash unavailable</span> ·
+  <a href="https://github.com/cexplayer01/cryptarketplace/blob/main/marketplace/VENDORED.md">verify this copy</a>
+  (the repo's VENDORED.md lists the SHA-256 of every library this page runs).
+  <br>Account safety, honestly: keys are derived with scrypt N=131072 — strong
+  passphrases are safe under these parameters; weak ones are not, and no
+  server can save them, because there is no server copy of anything.
+</footer>
 
-function wallet(keyId) {
-  const k = $(keyId).value.trim();
-  if (!k) throw new Error("Missing key: " + keyId);
-  return new ethers.Wallet(k, provider);
-}
-async function init() {
-  try {
-    provider = new ethers.JsonRpcProvider(CFG.rpcUrl);
-    const net = await provider.getNetwork();
-    registry = new ethers.Contract(CFG.registry, REG_ABI, provider);
-    token = new ethers.Contract(CFG.token, TOK_ABI, provider);
-    const supply = await token.totalSupply();
-    setStatus(`Connected · chain ${net.chainId} · DUST supply ${ethers.formatEther(supply)} · registry ${CFG.registry.slice(0, 10)}…`);
-    await refresh();
-  } catch (e) { setStatus("Connection failed: " + e.message, true); }
-}
-$("dPhoto").addEventListener("change", async ev => {
-  const f = ev.target.files[0]; if (!f) return;
-  const buf = await f.arrayBuffer();
-  state.photoHash = ethers.sha256(new Uint8Array(buf));
-  $("photoHash").textContent = "photo sha256: " + state.photoHash;
-});
-$("btnDeposit").onclick = async () => {
-  try {
-    const w = wallet("kCounter");
-    const reg = registry.connect(w);
-    const photoHash = state.photoHash || ethers.sha256(ethers.toUtf8Bytes("no-photo:" + $("dSerial").value));
-    const tx = await reg.registerDeposit($("dSerial").value, $("dType").value, BigInt($("dWeight").value),
-      BigInt($("dPurity").value), photoHash, $("dCounter").value);
-    const rc = await tx.wait();
-    state.depositId = Number(await registry.depositCount()) - 1;
-    log(`deposit registered · id ${state.depositId} · tx ${rc.hash}`);
-    await refresh();
-  } catch (e) { log("ERROR deposit: " + e.message); }
-};
-$("btnPropose").onclick = async () => {
-  try {
-    if (state.depositId === null) throw new Error("Register a deposit first");
-    const w = wallet("kSigner1");
-    const holderAddr = await wallet("kHolder").getAddress();
-    const tx = await token.connect(w).proposeDepositMint(holderAddr, ethers.parseEther($("dAmount").value), BigInt(state.depositId));
-    const rc = await tx.wait();
-    state.proposalId = Number(rc.logs.map(l => { try { return token.interface.parseLog(l); } catch { return null; } })
-      .find(p => p && p.name === "DepositMintProposed").args.id);
-    log(`mint proposed · proposal ${state.proposalId} · tx ${rc.hash}`);
-  } catch (e) { log("ERROR propose: " + e.message); }
-};
-$("btnApprove").onclick = async () => {
-  try {
-    if (state.proposalId === null) throw new Error("Propose a mint first");
-    for (const k of ["kSigner1", "kSigner2"]) {
-      const tx = await token.connect(wallet(k)).approveMint(BigInt(state.proposalId));
-      const rc = await tx.wait();
-      log(`approved by ${k} · tx ${rc.hash}`);
-    }
-  } catch (e) { log("ERROR approve: " + e.message); }
-};
-$("btnExecute").onclick = async () => {
-  try {
-    const tx = await token.connect(wallet("kSigner1")).executeMint(BigInt(state.proposalId));
-    const rc = await tx.wait();
-    log(`mint executed · deposit consumed · tx ${rc.hash}`);
-    await refresh();
-  } catch (e) { log("ERROR execute: " + e.message); }
-};
-async function refresh() {
-  try {
-    const n = Number(await registry.depositCount());
-    const holderAddr = $("kHolder").value.trim() ? await wallet("kHolder").getAddress() : null;
-    let html = "";
-    for (let i = 0; i < n; i++) {
-      const d = await registry.getDeposit(i);
-      html += `<div class="listing"><div class="amt">${d.serial}</div>
-        <div>${d.itemType} · ${d.weightGrams} g · purity ${d.purityBps} bps · counter ${d.counterId}</div>
-        <div class="mono">deposit ${i} · ${d.consumed ? "backed a mint (consumed)" : "not yet minted against"}</div></div>`;
-    }
-    if (holderAddr) {
-      const bal = await token.balanceOf(holderAddr);
-      html += `<div class="listing"><div>Holder balance: <b>${ethers.formatEther(bal)} DUST</b></div><div class="mono">${holderAddr}</div></div>`;
-    }
-    $("listings").innerHTML = html || '<div class="sub">No deposits yet.</div>';
-  } catch (e) { log("ERROR refresh: " + e.message); }
-}
-$("btnRefresh").onclick = refresh;
-$("btnSell").onclick = async () => {
-  try {
-    const tx = await token.connect(wallet("kHolder")).transfer($("sBuyer").value.trim(), ethers.parseEther($("sAmount").value));
-    const rc = await tx.wait();
-    log(`sold · transferred ${$("sAmount").value} DUST to buyer · tx ${rc.hash}`);
-    await refresh();
-  } catch (e) { log("ERROR sell: " + e.message); }
-};
-$("btnRedeem").onclick = async () => {
-  try {
-    const tx = await token.connect(wallet("kHolder")).burn(ethers.parseEther($("rAmount").value));
-    const rc = await tx.wait();
-    log(`redeemed · burned ${$("rAmount").value} DUST · tx ${rc.hash}`);
-    await refresh();
-  } catch (e) { log("ERROR redeem: " + e.message); }
-};
-init();
-</script>
+<script src="config.js"></script>
+<script src="vendor/ethers.umd.min.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

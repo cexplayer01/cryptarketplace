@@ -1,10 +1,27 @@
 // Cryptarketplace counter app — deployment config (chain 76141, Besu on the VPS).
+// HARDENED deployment (Workstream C, 2026-12-04): registry + governed token
+// re-pointed to the hardened contracts. Pre-hardening config backed up at
+// /data/backups-bah/2026-12-04-hardening/config.js.pre-hardening on the box.
 // rpcUrl here points at the VM-side end of the SSH tunnel documented in
 // infra/BESU.md (ssh -L 18545:127.0.0.1:8545). The Besu RPC itself is
 // bound to the box's localhost only and is never exposed publicly; a
 // browser that should use this app must run where the tunnel lands.
+// (Started from the LIVE box config fetched 2026-12-11; the fetch redacted
+// the token line, so `token` below is the hardened DUSTGoverned address
+// cross-checked against ~/workspace/cryptarketplace/STATE.md.)
+//
+// Accounts/bidding/downloads additions (2026-12-11):
+// - logServiceUrl: base URL of a cm-logd mirror (see build/service/). The
+//   service is a replaceable mirror, never a trusted party: every record is
+//   signed in the browser and hash-chained, and any mirror can serve the
+//   same log. Point this at any mirror; the app verifies what it reads.
+// - anchorContract: PLACEHOLDER — address of the tiny Anchor.sol contract
+//   once the deploy workstream deploys it on Besu 76141. Until then the
+//   app displays the log head hash so it can be compared by hand.
 window.CM_CONFIG = {
   rpcUrl: "http://127.0.0.1:18545",
-  registry: "0x959922bE3CAee4b8Cd9a407cc3ac1C251C2007B1",
-  token: "0x68B1D87F95878fE05B998F19b66F4baba5De1aed"
+  registry: "0x70e0bA845a1A0F2DA3359C97E0285013525FFC49",
+  token: "0x99bbA657f2BbC93c02D617f8bA121cB8Fc104Acf",
+  logServiceUrl: "https://boundedagentharness.com/cryptarketplace-log",
+  anchorContract: "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575" // Anchor.sol deployed on Besu 76141, 2026-12-11 (deploy tx 0xc823eb374e5bf26a9c8c330460867c6c064fea878d4a8b627429ab30d1c4fac9)
 };
