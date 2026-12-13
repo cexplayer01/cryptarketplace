@@ -196,6 +196,14 @@
     <h3>Settlement — the platform processes no payment; you settle directly, and both sides sign the record</h3>
     <div id="settleInfo" class="mono"></div>
     <div id="settleNext" class="sub"></div>
+    <div id="contactBox" class="hidden">
+      <div id="contactTheirs"></div>
+      <label>How should the other party reach you for this sale?</label>
+      <input id="contactInput" maxlength="200" placeholder="Phone, WhatsApp, email — your choice">
+      <div class="sub">Shared only with the other party of this sale, as a signed record in the log. Optional — the sale works without it.</div>
+      <button id="btnContact" class="secondary">Share my contact for this sale</button>
+      <div id="contactMine" class="mono"></div>
+    </div>
     <label>How we settled (or will settle)</label>
     <select id="settleMethod">
       <option value="" selected>Choose how you'll settle…</option>

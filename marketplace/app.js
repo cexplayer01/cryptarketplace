@@ -195,6 +195,13 @@ function auctionState(listing) {
   return { bids, high, winner, close, closed: Date.now() > close };
 }
 const settleRecs = id => records.filter(r => (r.type === "settle_choice" || r.type === "settle_confirm") && r.payload.listingId === id);
+// Contact field (James's ruling on R2-F3, 2026-12-13): a party to a sale may
+// publish their own contact for that sale as a signed sale_contact record.
+// Rendering is party-gated in selectListing — the same gate as the F6
+// settlement controls; the record itself carries the log's signature/chain
+// integrity, so a forged or tampered contact fails verification like any
+// other record.
+const contactRecs = id => records.filter(r => r.type === "sale_contact" && r.payload.listingId === id);
 function counterparty(listing) {
   // Who owes whom a settlement: auction winner / fixed-download buyer vs seller.
   if (listing.type === "listing_auction") {
@@ -446,7 +453,24 @@ function selectListing(listingId) {
     $("settleMethod").disabled = !isParty;
     $("settleNote").disabled = !isParty;
     const sn = $("settleNext");
-    if (sn) sn.textContent = isParty ? `Settlement happens directly between you and ${session.username === r.actor ? (cp || "the buyer") : r.actor} — this app only records it; it moves no money and holds no contact details. Sign your choice with the method you'll actually use, and sign your confirmation only once the exchange has really happened.` : "Only this sale's buyer and seller can sign here — the history above is public, like every record in the log.";
+    if (sn) sn.textContent = isParty ? `Settlement happens directly between you and ${session.username === r.actor ? (cp || "the buyer") : r.actor} — this app only records it and moves no money. Share your contact below so the two of you can arrange the exchange directly. Sign your choice with the method you'll actually use, and sign your confirmation only once the exchange has really happened.` : "Only this sale's buyer and seller can sign here — the history above is public, like every record in the log.";
+    // Contact box: parties of THIS sale only, and only once a counterparty
+    // exists. The counterparty's latest contact renders here; your own
+    // latest contact is shown under the share button. Nobody else — not
+    // other users, not logged-out visitors — is ever shown either contact.
+    const showContact = isParty && !!cp;
+    $("contactBox").classList.toggle("hidden", !showContact);
+    if (showContact) {
+      const other = session.username === r.actor ? cp : r.actor;
+      const crecs = contactRecs(p.listingId);
+      const theirs = [...crecs].reverse().find(x => x.actor === other);
+      const mine = [...crecs].reverse().find(x => x.actor === session.username);
+      $("contactTheirs").innerHTML = theirs
+        ? `<div>Reach <b>${esc(other)}</b> at: <b>${esc(theirs.payload.contact)}</b></div>`
+        : `<div class="sub">${esc(other)} hasn't shared a contact for this sale yet.</div>`;
+      $("contactMine").textContent = mine ? `Your contact for this sale: ${mine.payload.contact} — share again to update it.` : "";
+      $("contactInput").value = mine ? mine.payload.contact : "";
+    }
   }
   const grantedToMe = session && records.some(x => x.type === "download_grant" && x.payload.listingId === p.listingId && x.payload.buyer === session.username);
   $("dlBox").classList.toggle("hidden", !(r.type === "listing_download" && (grantedToMe || session)));
@@ -489,6 +513,17 @@ $("btnSettleChoice").onclick = async () => {
 $("btnSettleConfirm").onclick = async () => {
   try { await appendRecord("settle_confirm", { listingId: selected.payload.listingId }); log("settlement confirmed by " + session.username); selectListing(selected.payload.listingId); }
   catch (e) { log("ERROR settle confirm: " + e.message); }
+};
+$("btnContact").onclick = async () => {
+  try {
+    requireSession();
+    const contact = $("contactInput").value.trim();
+    if (!contact) throw new Error("Write your contact first — or leave it blank and skip this step; sharing is optional");
+    if (contact.length > 200) throw new Error("That contact is too long — keep it under 200 characters");
+    await appendRecord("sale_contact", { listingId: selected.payload.listingId, contact });
+    log("contact shared for this sale — the app shows it only to the other party of this sale");
+    selectListing(selected.payload.listingId);
+  } catch (e) { log("ERROR share contact: " + e.message); }
 };
 $("btnGrant").onclick = async () => {
   try {
