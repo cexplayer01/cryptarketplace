@@ -17,7 +17,7 @@ const LOG_URL = (CFG.logServiceUrl || "").replace(/\/$/, "");
 const LOG_MIRRORS = Array.isArray(CFG.logMirrorUrls) ? CFG.logMirrorUrls.filter(u => typeof u === "string" && u) : [];
 let logSource = null; // {kind: "primary"|"mirror", url} of the copy being read
 const $ = id => document.getElementById(id);
-const log = m => { $("log").textContent += m + "\n"; $("log").scrollTop = 1e9; };
+const log = m => { $("log").textContent += m + "\n"; $("log").scrollTop = 1e9; const n = $("notice"); if (n) { n.textContent = m; n.className = "notice" + (m.startsWith("ERROR") ? " err" : ""); } };
 const setStatus = (m, err) => { const s = $("status"); s.textContent = m; s.className = "status" + (err ? " err" : ""); };
 const hex = b => [...b].map(x => x.toString(16).padStart(2, "0")).join("");
 const unhex = h => Uint8Array.from(h.match(/../g).map(x => parseInt(x, 16)));
@@ -229,14 +229,14 @@ $("btnLogin").onclick = async () => {
     session = deriveV(u, p, "v2");
     if (acct.pubkey !== session.pubkey) {
       const legacy = deriveV(u, p, "v1");
-      if (acct.pubkey === legacy.pubkey) { session = legacy; log("login matched the LEGACY v1 derivation (pre-change test account)"); }
+      if (acct.pubkey === legacy.pubkey) { session = legacy; log("password matched your account (older test account)"); }
       else { session = null; throw new Error("Password does not match that account's key"); }
     } else {
-      log("login matched the v2 derivation");
+      log("password matched your account");
     }
     session.username = acct.payload.username; // display as originally typed
     showSession();
-    log(`logged in · ${session.username} (key re-derived locally; nothing was sent anywhere)`);
+    log(`logged in · ${session.username}`);
   } catch (e) { log("ERROR login: " + e.message); }
 };
 $("btnLogout").onclick = () => { session = null; $("loggedIn").classList.add("hidden"); $("loggedOut").classList.remove("hidden"); log("logged out · key forgotten"); };
@@ -371,6 +371,8 @@ function renderMarket() {
     if (card) card.classList.toggle("hidden", hidden);
     el.innerHTML = items.length ? items.map(cardHtml).join("") : '<div class="sub">None yet.</div>';
   }
+  const anyItems = Object.values(groups).some(([el]) => el.querySelector(".lcard"));
+  const be = $("browseEmpty"); if (be) be.classList.toggle("hidden", !(browse.q.trim() || browse.type !== "all") || anyItems);
   document.querySelectorAll("[data-listing]").forEach(c => c.onclick = () => selectListing(c.dataset.listing));
   hydratePhotos();
   renderMine();
@@ -390,7 +392,8 @@ setInterval(() => document.querySelectorAll("[data-close]").forEach(el => el.tex
 function renderMine() {
   if (!session) return;
   const mine = sel => records.filter(sel);
-  const line = r => `<div class="listing"><b>${esc(r.payload.title || r.payload.listingId || "")}</b> <span class="mono">${r.type} · seq ${r.seq}</span></div>`;
+  const TYPE_LABEL = { listing_fixed: "Fixed price", listing_auction: "Auction", listing_download: "Download", bid: "Bid" };
+  const line = r => { const t = r.payload.title || listingById(r.payload.listingId)?.payload?.title || r.payload.listingId || ""; const amt = r.type === "bid" ? money(r.payload.amountUsd) : r.payload.priceUsd ? money(r.payload.priceUsd) : r.payload.startPriceUsd ? "from " + money(r.payload.startPriceUsd) : ""; return `<div class="listing"><b>${esc(t)}</b> <span class="mono">${TYPE_LABEL[r.type] || r.type}${amt ? " · " + amt : ""}</span></div>`; };
   const wins = records.filter(r => {
     if (r.type !== "listing_auction") return false;
     const st = auctionState(r);
@@ -426,6 +429,7 @@ function selectListing(listingId) {
   const cp = counterparty(r);
   const showBuy = r.type !== "listing_auction" && session && session.username !== r.actor && !cp;
   $("btnBuy").classList.toggle("hidden", !showBuy);
+  const cta = $("detailCta"); if (cta) cta.classList.toggle("hidden", !!session);
   const inSettle = !!cp || (session && session.username === r.actor && settleRecs(p.listingId).length > 0);
   $("settleBox").classList.toggle("hidden", !inSettle);
   if (inSettle) {
@@ -436,10 +440,21 @@ function selectListing(listingId) {
       (recs.length ? "" : "no settlement records yet");
     const granted = records.some(x => x.type === "download_grant" && x.payload.listingId === p.listingId);
     $("btnGrant").classList.toggle("hidden", !(r.type === "listing_download" && session && session.username === r.actor && cp && !granted));
+    const isParty = !!session && (session.username === r.actor || session.username === cp);
+    $("btnSettleChoice").classList.toggle("hidden", !isParty);
+    $("btnSettleConfirm").classList.toggle("hidden", !isParty);
+    $("settleMethod").disabled = !isParty;
+    $("settleNote").disabled = !isParty;
+    const sn = $("settleNext");
+    if (sn) sn.textContent = isParty ? `Settlement happens directly between you and ${session.username === r.actor ? (cp || "the buyer") : r.actor} — this app only records it; it moves no money and holds no contact details. Sign your choice with the method you'll actually use, and sign your confirmation only once the exchange has really happened.` : "Only this sale's buyer and seller can sign here — the history above is public, like every record in the log.";
   }
   const grantedToMe = session && records.some(x => x.type === "download_grant" && x.payload.listingId === p.listingId && x.payload.buyer === session.username);
   $("dlBox").classList.toggle("hidden", !(r.type === "listing_download" && (grantedToMe || session)));
-  if (r.type === "listing_download") $("dlInfo").textContent = `registered sha256: ${p.sha256}`;
+  if (r.type === "listing_download") {
+    const boughtByMe = !!session && cp === session.username;
+    $("btnDownload").disabled = !grantedToMe;
+    $("dlInfo").textContent = grantedToMe ? `registered sha256: ${p.sha256}` : boughtByMe ? `Bought — waiting for the seller to grant your download. This activates the moment the grant lands in the log. (registered sha256: ${p.sha256})` : `registered sha256: ${p.sha256}`;
+  }
   hydratePhotos($("detailCard"));
   $("detailCard").scrollIntoView({ behavior: "smooth" });
 }
@@ -458,15 +473,17 @@ $("btnBid").onclick = async () => {
 $("btnBuy").onclick = async () => {
   try {
     requireSession();
+    const method = $("settleMethod").value;
+    if (!method) throw new Error("Choose a settlement method in the Settlement section first — buying signs that choice, and nothing is signed until you pick one");
     // Buying = the buyer's signed settlement choice; the seller countersigns
     // theirs, then both confirm. The platform processes no payment.
-    await appendRecord("settle_choice", { listingId: selected.payload.listingId, method: $("settleMethod").value, note: $("settleNote").value.trim() });
+    await appendRecord("settle_choice", { listingId: selected.payload.listingId, method, note: $("settleNote").value.trim() });
     log("buy recorded as your signed settlement choice — seller must sign theirs, then both confirm");
     selectListing(selected.payload.listingId);
   } catch (e) { log("ERROR buy: " + e.message); }
 };
 $("btnSettleChoice").onclick = async () => {
-  try { await appendRecord("settle_choice", { listingId: selected.payload.listingId, method: $("settleMethod").value, note: $("settleNote").value.trim() }); selectListing(selected.payload.listingId); }
+  try { requireSession(); const method = $("settleMethod").value; if (!method) throw new Error("Choose a settlement method first — nothing is signed until you pick one"); await appendRecord("settle_choice", { listingId: selected.payload.listingId, method, note: $("settleNote").value.trim() }); selectListing(selected.payload.listingId); }
   catch (e) { log("ERROR settle choice: " + e.message); }
 };
 $("btnSettleConfirm").onclick = async () => {
