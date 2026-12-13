@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:18545 https://boundedagentharness.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:18545 https://boundedagentharness.com https://raw.githubusercontent.com">
 <title>Cryptarketplace — Counter &amp; Marketplace</title>
 <style>
   * { box-sizing: border-box; }
@@ -59,6 +59,23 @@
   .myindex a { font-size: .8rem; font-weight: 700; background: #e8e8e8; color: #141414; border-radius: 999px; padding: .35rem .7rem; text-decoration: none; }
   .hidden { display: none; }
   footer { font-size: .75rem; color: #666; margin: 1.5rem 0 2rem; }
+  /* WS9 browse surface (ad match): search + filter chips atop the groups. */
+  body { padding-bottom: 4.75rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .7rem; }
+  .chip { width: auto; margin-top: 0; font-size: .85rem; font-weight: 700; padding: .45rem .8rem; border-radius: 999px; background: #e8e8e8; color: #141414; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: #141414; color: #fff; }
+  .lcard .photo { margin: -.7rem -.7rem .6rem; border-radius: 10px 10px 0 0; overflow: hidden; background: #eee; }
+  .lcard .photo img { display: block; width: 100%; height: 150px; object-fit: cover; }
+  .lcard .photo .ph-note { display: block; font-size: .72rem; color: #555; padding: .5rem .7rem; }
+  .lcard .act { margin-top: .55rem; font-size: .85rem; font-weight: 700; color: #141414; }
+  .detail-photo { margin-bottom: .7rem; border-radius: 10px; overflow: hidden; background: #eee; }
+  .detail-photo .ph-note { display: block; font-size: .72rem; color: #555; padding: .5rem .7rem; }
+  .detail-photo img { display: block; width: 100%; max-height: 300px; object-fit: cover; }
+  /* WS9 bottom nav: only real surfaces (Home + the account index). NO Cart —
+     settlement is off-platform by doctrine. */
+  .bottomnav { position: fixed; left: 0; right: 0; bottom: 0; background: #141414; display: flex; justify-content: space-around; padding: .55rem .2rem calc(.55rem + env(safe-area-inset-bottom)); z-index: 10; }
+  .bottomnav a { color: #fafafa; font-size: .78rem; font-weight: 700; text-decoration: none; padding: .3rem .4rem; }
+  footer .tagline { font-size: .95rem; font-weight: 800; color: #141414; margin-bottom: .6rem; }
 </style>
 </head>
 <body>
@@ -75,7 +92,7 @@
   <div id="status" class="status">Connecting…</div>
   <div id="logStatus" class="status">Record log: loading…</div>
 </section>
-<div class="sub">Deposit an item, sell it in place, redeem it back — accounts, USD auctions and hash-verified downloads.</div>
+<div class="sub">A marketplace no one can shut down, delete, or take over. Buy and sell directly. The record is public, the proof is math, and the keys stay yours.</div>
 <div class="warn">Your password never leaves this browser. It derives your signing key in memory only — there is no account database anywhere to breach, seize or lose, and no one can reset or impersonate your account. Closing the page forgets every key.</div>
 
 <div class="card" id="accountCard">
@@ -118,6 +135,13 @@
   <label>Description</label><textarea id="lDesc" rows="2"></textarea>
   <div id="lPriceWrap"><label id="lPriceLabel">Price (USD)</label><input id="lPrice" type="number" step="0.01" min="0" value="25.00"></div>
   <div id="lDurationWrap" class="hidden"><label>Auction duration (hours)</label><input id="lDuration" type="number" min="0.01" step="0.01" value="24"></div>
+  <div id="lPhotoWrap">
+    <label>Photo (optional — hashed in this browser; the hash goes in the signed listing)</label>
+    <div class="sub">Host the image anywhere reachable and paste its URL: the card shows the photo only if the bytes at that URL hash to the registered hash. No photo is ever faked or stock.</div>
+    <input id="lPhoto" type="file" accept="image/*">
+    <div id="lPhotoHash" class="mono"></div>
+    <label>Photo location URL</label><input id="lPhotoUrl" type="url" placeholder="https://…/my-photo.jpg">
+  </div>
   <div id="lFileWrap" class="hidden">
     <label>File (hashed in this browser; bytes go to the log service, the hash goes in the signed listing)</label>
     <div class="sub">Hosted copies can be read by whoever runs the host — the hash is what protects your file; secrecy is not offered.</div>
@@ -127,16 +151,27 @@
   <button id="btnCreateListing">Sign &amp; publish listing</button>
 </div>
 
-<!-- Marketplace home organized into named groups (Realevate steal) -->
-<div class="card">
+<!-- Marketplace home (Realevate groups) + WS9 browse surface: search on
+     top, category chips first (All · Fixed price · Auctions · Downloads). -->
+<div class="card" id="browseCard">
+  <h2>Browse</h2>
+  <input id="q" type="search" placeholder="Search listings…" aria-label="Search listings">
+  <div class="chips" id="chips" role="group" aria-label="Filter listings">
+    <button type="button" class="chip" data-filter="all" aria-pressed="true">All</button>
+    <button type="button" class="chip" data-filter="listing_fixed" aria-pressed="false">Fixed price</button>
+    <button type="button" class="chip" data-filter="listing_auction" aria-pressed="false">Auctions</button>
+    <button type="button" class="chip" data-filter="listing_download" aria-pressed="false">Downloads</button>
+  </div>
+</div>
+<div class="card" id="cardFixed">
   <h2>Fixed price</h2>
   <div id="grpFixed" class="grid"><div class="sub">None yet.</div></div>
 </div>
-<div class="card">
+<div class="card" id="cardAuction">
   <h2>Auctions</h2>
   <div id="grpAuction" class="grid"><div class="sub">None yet.</div></div>
 </div>
-<div class="card">
+<div class="card" id="cardDownload">
   <h2>Downloads</h2>
   <div id="grpDownload" class="grid"><div class="sub">None yet.</div></div>
 </div>
@@ -228,6 +263,7 @@
 <div class="card"><h2>Log</h2><div id="log" class="log"></div></div>
 
 <footer>
+  <div class="tagline">The marketplace in everyone's hands, so it stays in yours.</div>
   The record log is served by a mirror, not a trusted party: every record is
   signed by its author's own key and chained to the one before it, so a mirror
   cannot forge or quietly rewrite history — and any other mirror can serve the
@@ -240,6 +276,16 @@
   passphrases are safe under these parameters; weak ones are not, and no
   server can save them, because there is no server copy of anything.
 </footer>
+
+<!-- WS9 bottom nav: real surfaces only (Home = browse; the rest are the
+     account index). No Cart — settlement is off-platform by doctrine. -->
+<nav class="bottomnav" aria-label="Marketplace">
+  <a href="#browseCard">Home</a>
+  <a href="#myListings" data-nav="mine">My listings</a>
+  <a href="#myBids" data-nav="mine">My bids</a>
+  <a href="#myWins" data-nav="mine">My wins</a>
+  <a href="#myDownloads" data-nav="mine">My downloads</a>
+</nav>
 
 <script src="config.js"></script>
 <script src="vendor/ethers.umd.min.js"></script>

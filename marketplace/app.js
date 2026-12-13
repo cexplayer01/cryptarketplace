@@ -10,6 +10,12 @@ ed.etc.sha512Sync = (...m) => sha512(ed.etc.concatBytes(...m));
 
 const CFG = window.CM_CONFIG || {};
 const LOG_URL = (CFG.logServiceUrl || "").replace(/\/$/, "");
+// R1-F4: read failover. Reads try the primary log service first, then each
+// configured read mirror (the GitHub cm-data copy) — the source actually
+// used is shown in the log status. WRITES stay primary-only: a mirror is a
+// read role, never a write target.
+const LOG_MIRRORS = Array.isArray(CFG.logMirrorUrls) ? CFG.logMirrorUrls.filter(u => typeof u === "string" && u) : [];
+let logSource = null; // {kind: "primary"|"mirror", url} of the copy being read
 const $ = id => document.getElementById(id);
 const log = m => { $("log").textContent += m + "\n"; $("log").scrollTop = 1e9; };
 const setStatus = (m, err) => { const s = $("status"); s.textContent = m; s.className = "status" + (err ? " err" : ""); };
@@ -46,19 +52,30 @@ function derive(username, password) { return deriveV(username, password, "v2"); 
 // ---------- creation-time password gate (threat memo #2) ----------
 // Minimum 12 chars + entropy heuristic (character classes, repeats,
 // sequences) + the vendored top-10,000 common-password blocklist.
-let commonPasswords = null; // Set<string>, loaded lazily from vendor/
+let commonPasswords = null; // Set<string> once loaded; null = not loaded / load failed
+let blocklistFailed = false; // R1-F7: the gate must fail CLOSED, never open
 async function loadCommonPasswords() {
   if (commonPasswords) return commonPasswords;
   try {
-    const txt = await (await fetch("vendor/common-passwords-10k.txt")).text();
+    // Single-file bundle (WS8): the blocklist travels embedded in the page
+    // as a text block, since there is no vendor/ directory beside it.
+    const embedded = document.getElementById("cm-blocklist");
+    const txt = embedded ? embedded.textContent : await (async () => {
+      const r = await fetch("vendor/common-passwords-10k.txt");
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
+    })();
     commonPasswords = new Set(txt.split(/\r?\n/).map(x => x.trim().toLowerCase()).filter(Boolean));
-  } catch { commonPasswords = new Set(); } // fetch failed: heuristic still applies
+    if (!commonPasswords.size) throw new Error("empty blocklist");
+  } catch { blocklistFailed = true; } // R1-F7: no silent empty-set fallback
   return commonPasswords;
 }
 async function passwordGate(password) {
   if (password.length < 12) return "Password must be at least 12 characters — use a passphrase of several words.";
   const lower = password.toLowerCase();
-  if ((await loadCommonPasswords()).has(lower)) return "That password is on the list of the 10,000 most common passwords — it would be guessed. Pick another.";
+  const blocklist = await loadCommonPasswords();
+  if (!blocklist) return "Couldn't load the password blocklist — account creation is paused rather than run without it. Check your connection and try again.";
+  if (blocklist.has(lower)) return "That password is on the list of the 10,000 most common passwords — it would be guessed. Pick another.";
   const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter(r => r.test(password)).length;
   let score = classes; // 1..4
   if (password.length >= 16) score += 1;
@@ -79,10 +96,25 @@ function requireSession() { if (!session) throw new Error("Log in first"); retur
 // ---------- signed record log (served by an untrusted mirror) ----------
 let records = [];
 let headHash = GENESIS_PREV;
+async function fetchLogText() {
+  // Primary first (freshest — it is the write endpoint), then read mirrors.
+  const attempts = [{ kind: "primary", url: LOG_URL + "/log" }, ...LOG_MIRRORS.map(u => ({ kind: "mirror", url: u }))];
+  let lastErr = null;
+  for (const a of attempts) {
+    try {
+      const r = await fetch(a.url);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const txt = await r.text();
+      logSource = a;
+      return txt;
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error("no log source configured");
+}
 async function loadLog() {
   const el = $("logStatus");
   try {
-    const txt = await (await fetch(LOG_URL + "/log")).text();
+    const txt = await fetchLogText();
     records = txt.trim() ? txt.trim().split("\n").map(l => JSON.parse(l)) : [];
     // Verify the whole chain client-side: never trust the mirror's word.
     let prev = GENESIS_PREV, bad = 0;
@@ -93,31 +125,59 @@ async function loadLog() {
       prev = r.hash;
     }
     headHash = prev;
+    const srcNote = logSource && logSource.kind === "mirror"
+      ? ` · source: read mirror ${logSource.url} (primary unreachable — reads fail over, writes stay on the primary)`
+      : " · source: primary log service";
     el.textContent = bad
-      ? `MISMATCH — Record log: ${records.length} records — ${bad} FAILED verification. Do not trust this mirror; try another copy.`
-      : `VERIFIED — Record log: ${records.length} records · chain + signatures verified in this browser · head ${headHash.slice(0, 16)}…`;
+      ? `MISMATCH — Record log: ${records.length} records — ${bad} FAILED verification. Do not trust this copy; try another mirror.${srcNote}`
+      : `VERIFIED — Record log: ${records.length} records · chain + signatures verified in this browser · head ${headHash.slice(0, 16)}…${srcNote}`;
     el.className = "status" + (bad ? " err" : "");
+    el.dataset.verdict = bad ? "MISMATCH" : "VERIFIED";
     $("footHead").textContent = headHash;
+    // R1-F4: when a read mirror served this copy (or the primary /head
+    // failed), the proof block shows the locally verified head, not a
+    // stale UNREACHABLE from the primary-only probe.
+    const pr = $("proofRecords"), ph = $("proofHead");
+    if (pr && ph && (logSource.kind === "mirror" || ph.textContent === "UNREACHABLE" || ph.textContent === "—")) {
+      pr.textContent = records.length;
+      ph.textContent = headHash.slice(0, 16) + "…";
+    }
     $("footAnchor").textContent = CFG.anchorContract ? ` · anchor contract ${CFG.anchorContract}` : " · anchor contract: not yet deployed (deploy step)";
   } catch (e) {
-    el.textContent = "UNREACHABLE — Record log: mirror unreachable (" + e.message + "). Listings/bids are unavailable, but any other mirror can serve the same log.";
+    el.textContent = "UNREACHABLE — Record log: every configured source failed (" + e.message + "). Listings/bids are unavailable, but any other mirror can serve the same log.";
     el.className = "status err";
+    el.dataset.verdict = "UNREACHABLE";
     records = [];
   }
   renderMarket();
+  checkAnchor();
 }
 async function appendRecord(type, payload) {
   const s = requireSession();
-  const core = { seq: records.length, prevHash: headHash, ts: Date.now(), type, actor: s.username, pubkey: s.pubkey, payload };
-  const hash = sha256hex(canonical(core));
-  const rec = { ...core, hash, sig: hex(ed.sign(unhex(hash), s.seed)) };
-  const r = await fetch(LOG_URL + "/append", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(rec) });
-  const j = await r.json();
-  if (!j.ok) throw new Error(j.error || "append rejected");
-  records.push(rec); headHash = hash;
-  log(`record appended · ${type} · seq ${rec.seq} · ${hash.slice(0, 16)}…`);
-  renderMarket();
-  return rec;
+  const attempt = async () => {
+    const core = { seq: records.length, prevHash: headHash, ts: Date.now(), type, actor: s.username, pubkey: s.pubkey, payload };
+    const hash = sha256hex(canonical(core));
+    const rec = { ...core, hash, sig: hex(ed.sign(unhex(hash), s.seed)) };
+    const r = await fetch(LOG_URL + "/append", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(rec) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || "append rejected");
+    records.push(rec); headHash = hash;
+    log(`record appended · ${type} · seq ${rec.seq} · ${hash.slice(0, 16)}…`);
+    renderMarket();
+    return rec;
+  };
+  try {
+    return await attempt();
+  } catch (e) {
+    // Stale-head conflict (fix pass 2026-12-11): another account appended
+    // first, so our seq/prevHash no longer match the mirror's head. Refetch
+    // the log, rebuild local state, and retry the append ONCE. Any other
+    // rejection reason — and a second conflict — fails visibly as before.
+    if (!/bad seq|prevHash does not match/i.test(e.message || "")) throw e;
+    log("The log moved — refreshed and resent.");
+    await loadLog();
+    return await attempt();
+  }
 }
 const listingById = id => records.find(r => r.payload?.listingId === id && r.type.startsWith("listing_"));
 const bidsFor = id => records.filter(r => r.type === "bid" && r.payload.listingId === id);
@@ -188,12 +248,20 @@ function showSession() {
 
 // ---------- create listing ----------
 let downloadBytes = null; // {bytes, sha256, sizeBytes} held in memory until published
+let listingPhoto = null; // {sha256} of the optional listing photo, hashed in-browser
 $("lType").onchange = () => {
   const t = $("lType").value;
   $("lDurationWrap").classList.toggle("hidden", t !== "listing_auction");
   $("lFileWrap").classList.toggle("hidden", t !== "listing_download");
+  $("lPhotoWrap").classList.toggle("hidden", t === "listing_download");
   $("lPriceLabel").textContent = t === "listing_auction" ? "Starting price (USD)" : "Price (USD)";
 };
+$("lPhoto").addEventListener("change", async ev => {
+  const f = ev.target.files[0]; if (!f) { listingPhoto = null; $("lPhotoHash").textContent = ""; return; }
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  listingPhoto = { sha256: sha256hex(bytes) };
+  $("lPhotoHash").textContent = `photo sha256 ${listingPhoto.sha256} · ${bytes.length} bytes`;
+});
 $("lFile").addEventListener("change", async ev => {
   const f = ev.target.files[0]; if (!f) return;
   const bytes = new Uint8Array(await f.arrayBuffer());
@@ -218,7 +286,16 @@ $("btnCreateListing").onclick = async () => {
       if (!downloadBytes) throw new Error("Pick the file first so its hash can be registered");
       Object.assign(payload, { priceUsd: price, sha256: downloadBytes.sha256, sizeBytes: downloadBytes.sizeBytes, fileName: downloadBytes.name, locations: [LOG_URL] });
     }
+    if (type !== "listing_download" && listingPhoto) {
+      // WS9 real-photo registration: hash in the signed payload; the card
+      // displays the photo only from a location whose bytes verify.
+      payload.photoSha256 = listingPhoto.sha256;
+      const photoUrl = $("lPhotoUrl").value.trim();
+      if (photoUrl) payload.photoLocations = [photoUrl];
+    }
     const rec = await appendRecord(type, payload);
+    if (type !== "listing_download" && listingPhoto && !payload.photoLocations)
+      log("photo hash registered without a location URL — this listing's card cannot display the photo (the hash still proves it)");
     if (type === "listing_download") {
       // Upload bytes to the mirror, signed by the seller over the file hash.
       const sig = hex(ed.sign(unhex(downloadBytes.sha256), session.seed));
@@ -250,20 +327,64 @@ function cardHtml(r) {
     price = st.bids.length ? `high bid ${money(st.high)}` : `starts ${money(p.startPriceUsd)}`;
     led = `<div class="led">${st.bids.length ? money(st.high) : money(p.startPriceUsd)} · <span class="cd" data-close="${st.close}">${fmtCountdown(st.close - Date.now())}</span></div>`;
   }
-  return `<div class="lcard" data-listing="${p.listingId}"><div class="t">${esc(p.title)}</div>
-    <div class="p">${price}</div>${led}<div class="m">seller ${esc(r.actor)} · ${esc(p.description || "")}</div></div>`;
+  // Photo-first ONLY with a real listing photo: the slot renders when the
+  // signed listing carries a photo hash + location, and hydratePhotos()
+  // shows the image only after the fetched bytes hash to the registered
+  // hash. Never a stock or generated stand-in.
+  const photo = (p.photoSha256 && Array.isArray(p.photoLocations) && p.photoLocations.length)
+    ? `<div class="photo" data-photo="${p.listingId}"><span class="ph-note">photo — verifying against its registered hash…</span></div>` : "";
+  return `<div class="lcard" data-listing="${p.listingId}">${photo}<div class="t">${esc(p.title)}</div>
+    <div class="p">${price}</div>${led}<div class="m">seller ${esc(r.actor)} · ${esc(p.description || "")}</div><div class="act">View details →</div></div>`;
 }
+const photoCache = new Map(); // listingId -> objectURL | "bad"
+async function hydratePhotos(scope) {
+  for (const node of (scope || document).querySelectorAll("[data-photo]")) {
+    const r = listingById(node.dataset.photo);
+    if (!r || !r.payload.photoSha256 || !r.payload.photoLocations?.length) { node.remove(); continue; }
+    const id = r.payload.listingId;
+    if (photoCache.get(id) === "bad") { node.remove(); continue; }
+    if (photoCache.has(id)) { node.innerHTML = `<img alt="" src="${photoCache.get(id)}">`; continue; }
+    try {
+      const resp = await fetch(r.payload.photoLocations[0]);
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const bytes = new Uint8Array(await resp.arrayBuffer());
+      if (sha256hex(bytes) !== r.payload.photoSha256) throw new Error("photo hash mismatch");
+      const url = URL.createObjectURL(new Blob([bytes]));
+      photoCache.set(id, url);
+      node.innerHTML = `<img alt="" src="${url}">`;
+    } catch { photoCache.set(id, "bad"); node.remove(); }
+  }
+}
+// WS9 browse state: chip filter (All · Fixed price · Auctions · Downloads
+// first; goods categories would join here when listing data carries them)
+// + the search field atop the listings home.
+const browse = { type: "all", q: "" };
 function renderMarket() {
   const pl = $("proofListings");
   if (pl) pl.textContent = records.filter(r => r.type.startsWith("listing_")).length;
-  const groups = { listing_fixed: $("grpFixed"), listing_auction: $("grpAuction"), listing_download: $("grpDownload") };
-  for (const [t, el] of Object.entries(groups)) {
-    const items = records.filter(r => r.type === t);
+  const groups = { listing_fixed: [$("grpFixed"), $("cardFixed")], listing_auction: [$("grpAuction"), $("cardAuction")], listing_download: [$("grpDownload"), $("cardDownload")] };
+  const q = browse.q.trim().toLowerCase();
+  for (const [t, [el, card]] of Object.entries(groups)) {
+    let items = records.filter(r => r.type === t);
+    if (q) items = items.filter(r => (r.payload.title + " " + (r.payload.description || "") + " " + r.actor).toLowerCase().includes(q));
+    const hidden = (browse.type !== "all" && browse.type !== t) || ((browse.type !== "all" || q) && items.length === 0);
+    if (card) card.classList.toggle("hidden", hidden);
     el.innerHTML = items.length ? items.map(cardHtml).join("") : '<div class="sub">None yet.</div>';
   }
   document.querySelectorAll("[data-listing]").forEach(c => c.onclick = () => selectListing(c.dataset.listing));
+  hydratePhotos();
   renderMine();
 }
+$("q").addEventListener("input", () => { browse.q = $("q").value; renderMarket(); });
+$("chips").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-filter]"); if (!b) return;
+  browse.type = b.dataset.filter;
+  document.querySelectorAll("#chips .chip").forEach(c => c.setAttribute("aria-pressed", String(c === b)));
+  renderMarket();
+});
+document.querySelectorAll("[data-nav='mine']").forEach(a => a.addEventListener("click", ev => {
+  if (!session) { ev.preventDefault(); $("accountCard").scrollIntoView({ behavior: "smooth" }); log("Log in to see your listings, bids, wins and downloads."); }
+}));
 setInterval(() => document.querySelectorAll("[data-close]").forEach(el => el.textContent = fmtCountdown(Number(el.dataset.close) - Date.now())), 1000);
 
 function renderMine() {
@@ -292,6 +413,8 @@ function selectListing(listingId) {
   $("detailCard").classList.remove("hidden");
   let html = `<div class="amt">${esc(p.title)}</div><div>${esc(p.description || "")}</div>
     <div class="mono">id ${p.listingId} · seller ${esc(r.actor)} · type ${r.type}</div>`;
+  if (p.photoSha256 && Array.isArray(p.photoLocations) && p.photoLocations.length)
+    html += `<div class="detail-photo" data-photo="${p.listingId}"><span class="ph-note">photo — verifying against its registered hash…</span></div><div class="mono">photo sha256 ${p.photoSha256}</div>`;
   if (r.type === "listing_auction") {
     const st = auctionState(r);
     html += `<div class="led">${st.bids.length ? money(st.high) : money(p.startPriceUsd)} · <span class="cd" data-close="${st.close}">${fmtCountdown(st.close - Date.now())}</span></div>
@@ -317,6 +440,7 @@ function selectListing(listingId) {
   const grantedToMe = session && records.some(x => x.type === "download_grant" && x.payload.listingId === p.listingId && x.payload.buyer === session.username);
   $("dlBox").classList.toggle("hidden", !(r.type === "listing_download" && (grantedToMe || session)));
   if (r.type === "listing_download") $("dlInfo").textContent = `registered sha256: ${p.sha256}`;
+  hydratePhotos($("detailCard"));
   $("detailCard").scrollIntoView({ behavior: "smooth" });
 }
 $("btnBid").onclick = async () => {
@@ -500,9 +624,9 @@ $("btnRedeem").onclick = async () => {
 // ---------- live proof block (Butter steal 2): /head from the log mirror ----------
 // Independent of loadLog()/init(); every value degrades to "—"/unavailable
 // if the mirror is unreachable, and nothing here can break the init flow.
+// The Anchor line is owned by checkAnchor() below (R1-F3) — this function
+// no longer prints a placeholder anchor status.
 async function loadProofHead() {
-  const anchorEl = $("proofAnchor");
-  if (anchorEl) anchorEl.textContent = CFG.anchorContract ? `STALE · anchor contract ${CFG.anchorContract} — the live head below may be ahead of the last anchor` : "UNREACHABLE · anchor not yet deployed";
   try {
     const r = await fetch(LOG_URL + "/head");
     if (!r.ok) throw new Error("HTTP " + r.status);
@@ -510,15 +634,115 @@ async function loadProofHead() {
     if ($("proofRecords")) $("proofRecords").textContent = (j.count ?? "—");
     if ($("proofHead")) $("proofHead").textContent = j.hash ? j.hash.slice(0, 16) + "…" : "—";
   } catch (e) {
-    if ($("proofRecords")) $("proofRecords").textContent = "—";
-    if ($("proofHead")) $("proofHead").textContent = "UNREACHABLE";
-    if (anchorEl) anchorEl.textContent = "UNREACHABLE · log mirror did not answer";
+    // R1-F4: if a read mirror served the log, the locally verified copy is
+    // the head source — never claim UNREACHABLE for a head this browser
+    // has itself verified.
+    if (records.length || headHash !== GENESIS_PREV) {
+      if ($("proofRecords")) $("proofRecords").textContent = records.length;
+      if ($("proofHead")) $("proofHead").textContent = headHash.slice(0, 16) + "…";
+    } else {
+      if ($("proofRecords")) $("proofRecords").textContent = "—";
+      if ($("proofHead")) $("proofHead").textContent = "UNREACHABLE";
+    }
   }
+}
+// ---------- R1-F3: real Besu anchor check ----------
+// Reads the Anchored events of the Anchor contract, filtered to the
+// service's anchor account as sender (per R3-1 — the event is
+// permissionless, so unfiltered events prove nothing), and compares them
+// against the log this copy verified in loadLog(). Verdict ladder:
+//   VERIFIED — the served head, or a prefix of the served log, is
+//              witnessed on Besu by the anchor account.
+//   STALE    — an anchor event whose head is a log head in the read
+//              mirror's copy (same seq, same hash — so it is a log anchor,
+//              not a bundle anchor) attests a state this copy has not
+//              reached: this copy is behind the witnessed state and must
+//              never read VERIFIED.
+//   UNREACHABLE — the chain RPC did not answer; the chain + signature
+//              verdict in the log status stands on its own.
+// Deploy-time bundle anchors share this event stream (head = a build's
+// index.html SHA-256, see BUILD-INFO.md): a bundle head never equals a
+// record hash in any log copy, so it can neither witness coverage nor
+// trigger STALE; this copy's own bundle anchor is additionally excluded
+// by its build-info hash.
+let ownIndexHash = null;
+let anchorCheckInFlight = null;
+async function checkAnchor() {
+  const el = $("proofAnchor");
+  if (!el) return;
+  if (!CFG.anchorContract || !CFG.anchorSender) { el.textContent = "anchor not configured on this copy"; return; }
+  if (anchorCheckInFlight) return anchorCheckInFlight;
+  anchorCheckInFlight = (async () => {
+    try {
+      if (buildInfoReady) { try { await buildInfoReady; } catch { /* own-hash exclusion is best-effort */ } }
+      const p = new ethers.JsonRpcProvider(CFG.rpcUrl);
+      const iface = new ethers.Interface(["event Anchored(bytes32 indexed head, uint256 seq, uint256 ts)"]);
+      const topic = iface.getEvent("Anchored").topicHash;
+      const latest = await p.getBlockNumber();
+      const found = [];
+      // Besu caps eth_getLogs at a 5000-block range on this deployment —
+      // scan backwards in 4000-block chunks until enough events are found.
+      for (let end = latest; end >= 0 && found.length < 40; end -= 4000) {
+        const from = Math.max(0, end - 3999);
+        found.unshift(...await p.getLogs({ address: CFG.anchorContract, topics: [topic], fromBlock: from, toBlock: end }));
+        if (from === 0) break;
+      }
+      const kept = [];
+      for (const lg of found) {
+        const tx = await p.getTransaction(lg.transactionHash);
+        if (!tx || tx.from.toLowerCase() !== CFG.anchorSender.toLowerCase()) continue;
+        const parsed = iface.parseLog({ topics: lg.topics, data: lg.data });
+        // Record hashes are bare hex; event heads are 0x-prefixed — normalize.
+        kept.push({ head: String(parsed.args.head).toLowerCase().replace(/^0x/, ""), seq: Number(parsed.args.seq), block: lg.blockNumber });
+      }
+      kept.sort((a, b) => a.block - b.block);
+      const recHashes = new Set(records.map(r => r.hash));
+      let coverage = -1;
+      for (const ev of kept) {
+        const i = records.findIndex(r => r.hash === ev.head);
+        if (i > coverage && ev.seq === i) coverage = i;
+      }
+      // STALE corroboration: the read mirror's copy identifies which
+      // anchor events are LOG anchors (head == the mirror's record hash
+      // at the same seq). A log anchor beyond the served copy's reach
+      // means the served copy is behind the witnessed state.
+      let staleSeq = -1;
+      if (LOG_MIRRORS.length) {
+        try {
+          const mt = await (await fetch(LOG_MIRRORS[0])).text();
+          const mrecs = mt.trim() ? mt.trim().split("\n").map(l => JSON.parse(l)) : [];
+          for (const ev of kept) {
+            if (ev.head === (ownIndexHash || "")) continue;
+            if (!recHashes.has(ev.head) && ev.seq >= records.length && mrecs[ev.seq] && mrecs[ev.seq].hash === ev.head && ev.seq > staleSeq) staleSeq = ev.seq;
+          }
+        } catch { /* mirror unfetchable: no STALE determination, coverage only */ }
+      }
+      const ls = $("logStatus");
+      if (staleSeq >= 0) {
+        el.textContent = `STALE · Besu witnesses an anchored log head at seq ${staleSeq}, beyond this copy's ${records.length} records — this copy is behind the witnessed state · contract ${CFG.anchorContract}`;
+        if (ls && ls.dataset.verdict === "VERIFIED") {
+          ls.textContent = ls.textContent.replace(/^VERIFIED —/, "STALE —") + " · anchor check: a newer head is witnessed on Besu than this copy holds";
+          ls.className = "status err";
+          ls.dataset.verdict = "STALE";
+        }
+      } else if (coverage >= 0 && coverage === records.length - 1 && records.length) {
+        el.textContent = `VERIFIED · served head anchored on Besu · contract ${CFG.anchorContract}`;
+      } else if (coverage >= 0) {
+        el.textContent = `VERIFIED · anchored on Besu through record ${coverage} — newer records are signed but not yet anchored · contract ${CFG.anchorContract}`;
+      } else {
+        el.textContent = `no anchor from the anchor account covers this log yet · contract ${CFG.anchorContract}`;
+      }
+    } catch (e) {
+      el.textContent = `UNREACHABLE · anchor check could not reach the chain RPC (${e.message}) · contract ${CFG.anchorContract}`;
+    } finally { anchorCheckInFlight = null; }
+  })();
+  return anchorCheckInFlight;
 }
 // ---------- build hash footer (threat memo #4, our side) ----------
 // build-info.json is generated at deploy time by build/tools/bundle-hash.mjs;
 // it is NOT part of this build, so its absence (local testing) degrades to
 // "build hash unavailable" and never breaks the page.
+let buildInfoReady = null;
 async function loadBuildInfo() {
   const el = $("footBuild");
   if (!el) return;
@@ -526,10 +750,11 @@ async function loadBuildInfo() {
     const r = await fetch("build-info.json", { cache: "no-store" });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
+    ownIndexHash = j.indexHtmlSha256 || null; // R1-F3: excludes this copy's own bundle anchor
     el.textContent = j.indexHtmlSha256 ? j.indexHtmlSha256.slice(0, 12) + "…" : "unavailable";
   } catch { el.textContent = "unavailable"; }
 }
-loadBuildInfo();
+buildInfoReady = loadBuildInfo();
 loadProofHead();
 loadLog();
 init();
